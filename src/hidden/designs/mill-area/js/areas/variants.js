@@ -12,13 +12,13 @@ import { M, P, box, boxR, slab, segBox, cyl, block, floorsBlock, partition, gabl
 import { keptParts } from './front.js';
 
 const U = [220 / 228.166, 60.5 / 228.166], N = [-U[1], U[0]];
-const SHIFT = [520, 790, 1060, 1330, 1600];                             // ft along the road from the real front zone (v12: clear of the compound; v25: + 4 and 5)
+const SHIFT = [520, 790, 1060, 1330, 1600, 1870];                             // ft along the road from the real front zone (v12: clear of the compound; v25: + 4 and 5)
 const at = (t, off = 0) => [U[0] * t + N[0] * off, 528 + U[1] * t + N[1] * off];
 const SITE = [[0, 410], [195, 410], [195, ytop(195)], [0, 528]];
 const FACE_ROAD = Math.atan2(N[0], -N[1]);                              // rotation.y for a plane facing the road
 export const VARIANT_CENTERS = SHIFT.map(s => [98 + U[0] * s, 480 + U[1] * s]);
 export const COMPARE = [];
-export const FRONT_NAMES = ['Original (hybrid)', '1 · Petrol pump', '2 · Restaurant + motel', '3 · Market', '4 · Shops + flats', '5 · Godowns + restaurant'];
+export const FRONT_NAMES = ['Original (hybrid)', '1 · Petrol pump', '2 · Restaurant + motel', '3 · Market', '4 · Shops + flats', '5 · Godowns + restaurant', '6 · Trade centre + karahi'];
 
 // ---------- local textures / materials ----------
 function tex(w, h, draw, repeat) {
@@ -108,8 +108,8 @@ function card(g, info, inPlace) { tag(g, null, info); if (!inPlace) COMPARE.push
 
 export function build(scene) {
   mats();
-  v1(scene); v2(scene); v3(scene); v4(scene); v5(scene);                                  // side-by-side copies east of the compound
-  v1(scene, true); v2(scene, true); v3(scene, true); v4(scene, true); v5(scene, true);    // v18: in-place copies on the real front zone (cycled from the HUD)
+  v1(scene); v2(scene); v3(scene); v4(scene); v5(scene); v6(scene);                                  // side-by-side copies east of the compound
+  v1(scene, true); v2(scene, true); v3(scene, true); v4(scene, true); v5(scene, true); v6(scene, true);    // v18: in-place copies on the real front zone (cycled from the HUD)
 }
 
 // ======================= VARIATION 1: full petrol pump =======================
@@ -522,3 +522,86 @@ function v5(scene, inPlace = false) {
     };
   });
 }
+
+// ---------- 6 · trade centre + karahi house sharing the pump plot (v27) ----------
+// The 2.5 kanal split about equally along the road: a G+1 trade centre of 16 shops on the west half, a G+1 karahi house on
+// the east half, one shared car park (front strip + rear lot, reached by a drive down the west side).
+function v6(scene, inPlace = false) {
+  return keptVariant(scene, 5, 'Variation 6 · Trade centre + karahi house', inPlace, (p, r) => {
+    const v = V, F1 = 11, cut = (m, k) => { m.userData.cut = true; if (k) m.userData[k] = true; return m; };
+    // shared front parking along the road + the drive down the west side to the rear lot
+    box(r, 10, -18, 108, -0.6, 0.05, M.asphalt, 0.3, false);
+    for (let t = 12; t <= 102; t += 9) if (t < 56 || t > 62) box(r, t - .2, -16.5, t + .2, -3, 0.05, M.whitePaint, 0.36, false);
+    [[16.5, 0xffffff], [25.5, 0x1f2a44], [43.5, 0xb0b5ba], [66.5, 0x7a1f1f], [84.5, 0xd8d8d8], [93.5, 0x2f6db0]].forEach(([t, c]) => car(r, t, -9.8, 0, c));
+    slab(p, [at(0.5, -0.6), at(10, -0.6), at(10, -52), [23.4, 478], [1, 478], [1, ytop(1) - 0.6]], 0.05, M.asphalt, 0.3);
+    pumpArrowV(r, 5, -14, Math.PI); pumpArrowV(p, 10, 485, Math.PI);
+    // shared rear lot: a row of bays along the back wall, a second row behind the karahi house
+    slab(p, [[1, 441], [110, 441], [110, 500], [73, 494], [67.8, 491.5], [23.4, 478], [1, 478]], 0.05, M.asphalt, 0.3);
+    for (let x = 4; x <= 108; x += 9) box(p, x - .2, 442, x + .2, 457, 0.05, M.whitePaint, 0.36, false);
+    for (let x = 76; x <= 108; x += 9) box(p, x - .2, 477, x + .2, 492, 0.05, M.whitePaint, 0.36, false);
+    [[8.5, 0xffffff], [26.5, 0x2b2f36], [35.5, 0xb0b5ba], [62.5, 0x7a1f1f], [80.5, 0xd8d8d8], [98.5, 0x1f2a44]].forEach(([x, c]) => car(p, x, 449, Math.PI, c));
+    [[80.5, 0x2f6db0], [98.5, 0xffffff]].forEach(([x, c]) => car(p, x, 485, 0, c));
+    // trade centre (west half): G+1, 4 shops on the road + 4 on the rear lot per floor (back to back) = 16, stair on the east end
+    const TC = { x1: 10, y1: -52, x2: 56, y2: -18 }, SW = (TC.x2 - TC.x1) / 4;
+    floorsBlock(r, TC, 2, F1, M.plaster, { parapet: 3, bands: M.slab, colSpacing: SW });
+    [-18, -52].forEach(o => [0.3, F1 + 0.6].forEach((z, f) => cut(box(r, TC.x1 + 0.5, o - 0.25, TC.x2 - 0.5, o + 0.25, f ? 7.2 : 8.6, v.shopFront, z))));
+    sign(r, v.shopSigns, 44, 1.8, 33, -17.6, 9.4); sign(r, v.shopSigns, 44, 1.6, 33, -17.6, 20);
+    for (let k = 1; k < 4; k++) [0.6, F1 + 0.6].forEach(z => partition(r, [TC.x1 + k * SW, -51.4], [TC.x1 + k * SW, -18.6], z, 9.5));
+    [0.6, F1 + 0.6].forEach(z => partition(r, [TC.x1 + 0.6, -35], [TC.x2 - 0.6, -35], z, 9.5));
+    box(r, TC.x1, -18, TC.x2, -15, 0.4, M.canopyBand, 10.2);
+    block(r, { x1: 56, y1: -44, x2: 60, y2: -26 }, 1, 2 * F1 + 3, M.stoneDark, { parapet: 0 });                     // stair tower
+    sign(r, v.marketSign, 26, 4.2, 33, -17.5, 2 * F1 + 5.2); box(r, 20, -18.2, 46, -17.8, 6, M.darkMetal, 2 * F1 + 2.2);
+    const rt = new THREE.Group(); rt.userData.cut = true; r.add(rt); [18, 33, 48].forEach(t => waterTank(rt, t, -45, 2 * F1)); solarArray(rt, 33, -30, 2 * F1 + 1.4, 40, 14, 0.2, 0);
+    // karahi house (east half): G+1, karahi line behind the glass, dining hall, family hall upstairs, roof terrace
+    const KH = { x1: 62, y1: -50, x2: 100, y2: -18 }, FH = 12.5;
+    floorsBlock(r, KH, 2, FH, v.brickRed, { parapet: 3, bands: M.timber, colSpacing: 12.7 });
+    cut(box(r, 63.5, -18.4, 98.5, -17.9, 9.5, M.glass, 0.6)); cut(box(r, 63.5, -18.4, 98.5, -17.9, 8, M.glass, FH + 1.6), 'upper');
+    box(r, 62, -18, 100, -14.6, 0.45, M.timber, 10.6);
+    for (let k = 0; k < 4; k++) {
+      const t = 67 + k * 8.5; box(r, t - 3.2, -22.5, t + 3.2, -19.6, 3, M.stainless, 0.8);
+      const w = new THREE.Mesh(new THREE.SphereGeometry(1.4, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), v.wok); w.position.copy(P(t, -21, 4.9)); r.add(w);
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.4, 8), v.flame); f.position.copy(P(t, -21, 3.9)); r.add(f);
+    }
+    box(r, 63, -23, 99, -19.2, 1.4, M.stainless, 9.4);
+    for (let t = 66; t < 98; t += 9) [-31, -41].forEach(o => box(r, t - 2.5, o - 1.4, t + 2.5, o + 1.4, 0.2, M.wood, 2.6));
+    for (let t = 66; t < 98; t += 9) [-28, -40].forEach(o => { const m = box(r, t - 2.5, o - 1.4, t + 2.5, o + 1.4, 0.2, M.wood, FH + 3.4); m.userData.upper = true; });
+    for (let k = 0; k < 7; k++) box(r, 95, -49 + k * 1.6, 99, -47.4 + k * 1.6, 1.7 * (k + 1), M.plaster, 0.8);
+    const rk = new THREE.Group(); rk.userData.cut = true; r.add(rk);
+    waterTank(rk, 66, -46, 2 * FH); cyl(rk, 70, -24, 1.1, 6, M.steelDark, 2 * FH, 10);
+    [[83, -27], [93, -27], [83, -40], [93, -40]].forEach(([t, o]) => { cyl(rk, t, o, 1.4, 0.12, M.wood, 2 * FH + 2.8, 10); cyl(rk, t, o, 0.08, 6.5, M.steel, 2 * FH, 6); const u = new THREE.Mesh(new THREE.ConeGeometry(3, 1.2, 8), v.umbrella); u.position.copy(P(t, o, 2 * FH + 6.6)); rk.add(u); });
+    box(r, 69, -18.6, 93, -17.9, 5.8, M.timber, 2 * FH + 0.4); sign(r, v.karahiSign, 23, 3.8, 81, -17.7, 2 * FH + 3.5);
+    // kitchen yard behind the karahi house: tandoor + charpais by the back door
+    box(p, 96, 496, 101, 501, 4.5, M.brick, 0.3); cyl(p, 98.5, 498.5, 1.8, 1.2, M.stoneDark, 4.5, 12);
+    [[86, 495.5], [90.5, 495.5]].forEach(([x, y]) => box(p, x - 1.8, y - 3, x + 1.8, y + 3, 1.6, v.charpai, 0.3));
+    person(r, 70, -15, 0.3, M.kurta2); person(r, 36, -15.5, 0.3, M.kurta3); person(r, 76, -16, 0.3); person(p, 40, 462, 0.3);
+    label(r, 'Trade centre · 16 shops on 2 floors', 33, -35, 28, '', 2); label(r, 'Karahi house · family hall above', 81, -34, 32, '', 2);
+    label(r, 'Shared parking (front)', 34, -9, 4, '', 2); label(p, 'Shared parking (rear) · drive down the west side', 50, 466, 4, '', 2);
+    return {
+      name: 'Variation 6 · Trade centre + karahi house', short: 'Trade centre + karahi', status: 'review',
+      size: 'Pump plot ≈111 × 88–118 ft (≈115 ft of frontage), split about equally + the rest of the original layout', area: 'Plot ≈11,400 sq ft ≈ 2.5 kanal · trade centre 46 × 34 ft, G+1 ≈ 3,130 sq ft · karahi house 38 × 32 ft, G+1 ≈ 2,430 sq ft',
+      notes: 'v27: Saad’s call: the 2.5 kanal pump plot split about equally between a trade centre and a karahi house that share one car park. Kept: the rest of the original layout (shop row, mill front, the stores-and-flats block in whichever “Mill front” option is chosen, trolley strip). Trade centre (west half, G+1, “Mangowal Trade Centre”): back-to-back shops, 4 facing the road and 4 facing the rear car park on each floor, 16 in all (≈11.5 × 17 ft each), shop fronts and signs on both floors, stair tower at its east end, nothing residential. Karahi house (east half, G+1, in the style of variations 2 and 5): open karahi line of 4 stations behind the glass front, dining hall, family hall upstairs, roof terrace with umbrellas, ≈90–100 covers; tandoor and charpais in the kitchen yard behind. Shared parking: ≈25 cars (≈9 in front along the road, ≈15 in the rear lot reached by a drive down the west side). Shops fill it by day and diners in the evening, so one car park serves both.',
+      finance: {
+        rows: [
+          ['Build cost', 'Rs 9.6–12.7 cr for the whole front zone (plot Rs 3.2–4.2 cr)'],
+          ['— trade centre: ≈3,130 sq ft @ Rs 4,000–5,000 + stair tower', 'Rs 1.3–1.6 cr'],
+          ['— karahi house: ≈2,430 sq ft @ Rs 5,500–7,000 + kitchen line, hood, cold room, furniture, roof terrace', 'Rs 1.7–2.25 cr'],
+          ['— shared parking (≈25 cars), drive, walls, lights, approvals', 'Rs 0.2–0.35 cr'],
+          ...KEPT_ROWS,
+          ['Shop rent', '4 road shops × Rs 25,000–40,000 + 4 rear × Rs 12,000–20,000 + 8 first-floor × Rs 8,000–15,000 a month ≈ Rs 25–43 lakh/yr (≈ 0.2–0.35 cr net)'],
+          ['Karahi house', 'Leased to a karahi brand ≈ Rs 2.5–4 lakh/month ≈ 0.3–0.48 cr/yr · or run it: ≈ 70–130 diners a day × Rs 1,300–1,500 ≈ 0.35–1.0 cr/yr net'],
+          ['Net per year (shops rented, karahi leased)', '≈ Rs 1.0 cr (0.78–1.27): shops 0.2–0.35 + karahi 0.3–0.48 + shop row ≈ 0.1–0.2 + trolley-roof solar ≈ 0.18–0.24'],
+          ['ROI on the earning parts (plot, shop row, trolley strip ≈ Rs 4.6–6.15 cr)', '≈ 18 %/yr (13–28 %)'],
+          ['Payback', '≈ 5.5 years (3.6–8)'],
+          ['Or sell the trade-centre shops', '≈ Rs 4.8–7.6 cr (road shops 0.55–0.85 cr, rear 0.3–0.45, first floor 0.18–0.3 each): its build cost back plus ≈ 3.2–6 cr, and keep the karahi house'],
+        ],
+        note: 'Planning estimates at Nov 2026 prices (±40 % until quotations); rents and sale prices are assumptions to check with 2–3 local dealers, and smaller than variation 3’s because these shops are smaller. The kept layout is costed with stores A + B and the full-size flats. Land already owned.',
+      },
+      compare: { capex: 'Rs 9.6–12.7 cr (plot 3.2–4.2) incl. the kept layout', built: 'Trade centre ≈3,130 sq ft (16 shops, G+1) + karahi house ≈2,430 sq ft (G+1) + the original layout', net: '≈ Rs 1.0 cr/yr (0.78–1.27), shops rented + karahi leased', roi: '≈ 18 % on the earning parts (13–28)', payback: '≈ 5.5 yrs (3.6–8)', effort: 'Low–medium: shop tenants + a karahi lease', risk: 'One car park for both at peak hours' },
+      round: 27,
+    };
+  });
+}
+// small ground arrow (same shape as the pump's) for the variation plots
+const _arrowGeoV = (() => { const sh = new THREE.Shape([[-1.2, -4], [1.2, -4], [1.2, 0], [3, 0], [0, 4.5], [-3, 0], [-1.2, 0]].map(([a, b]) => new THREE.Vector2(a, b))); const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); return g; })();
+function pumpArrowV(parent, x, y, dir) { const a = new THREE.Mesh(_arrowGeoV, M.whitePaint); a.position.copy(P(x, y, 0.36)); a.rotation.y = dir; parent.add(a); }
+

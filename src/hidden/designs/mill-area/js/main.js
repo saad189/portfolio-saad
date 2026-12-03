@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { initTextures, initMaterials, M, LABELS, PICK, FREE } from './lib.js';
-const CUTS = [], OPTS = [], OPTS_OFF = [], UPPERS = [], UPPERS2 = [], FRONTS = [];
+const CUTS = [], OPTS = [], OPTS_OFF = [], UPPERS = [], UPPERS2 = [], FRONTS = [], MILLS = [], BACKS = [], BACKS_OFF = [];
 import { BUILD_COSTS, STORAGE } from './costs.js';
 import * as context from './areas/context.js';
 import * as storage from './areas/storage.js';
@@ -14,6 +14,7 @@ import * as flour from './areas/flour.js';
 import * as front from './areas/front.js';
 import * as flow from './flow.js';
 import * as variants from './areas/variants.js';
+import * as back from './areas/back.js';
 
 const wrap = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -59,9 +60,11 @@ const maxA = renderer.capabilities.getMaxAnisotropy();
 Object.values(M).forEach(m => { if (m && m.map) m.map.anisotropy = maxA; });
 context.build(scene); storage.build(scene); rice.build(scene); east.build(scene); flour.build(scene); front.build(scene);
 variants.build(scene);
+back.build(scene);                                                                     // v28: the land behind the mill
 const flowG = flow.build(scene);
 scene.traverse(o => { if (o.userData.cut) CUTS.push(o); if (o.userData.option) OPTS.push(o); if (o.userData.optionOff) OPTS_OFF.push(o); if (o.userData.upper && !o.isCSS2DObject) UPPERS.push(o); if (o.userData.upper2 && !o.isCSS2DObject) UPPERS2.push(o); // v25: front-zone states 0 (original) … 5; userData.fronts lists the states an object shows in (frontOrig / frontVar kept for older code)
-  if (o.userData.frontOrig) o.userData.fronts = [0]; if (o.userData.frontVar) o.userData.fronts = [o.userData.frontVar]; if (o.userData.fronts) FRONTS.push(o);
+  if (o.userData.frontOrig) o.userData.fronts = [0]; if (o.userData.frontVar) o.userData.fronts = [o.userData.frontVar]; if (o.userData.fronts) FRONTS.push(o); if (o.userData.mills) MILLS.push(o);   // v27: mill-front options
+  if (o.userData.back) BACKS.push(o); if (o.userData.backOff) BACKS_OFF.push(o);                // v28: the land behind (menu toggle)
   const d = o.userData.info; if (d && !d.finance && BUILD_COSTS[d.name]) d.finance = BUILD_COSTS[d.name];   // v25: build cost on every new build
   if (d && !d.storage && STORAGE[d.name]) d.storage = STORAGE[d.name];                                    // v26: storage capacity on every store
 });
@@ -89,8 +92,10 @@ const VIEWS = {
   hqIn: { pos: [300, 95, -175], tgt: [250, 8, -230], cut: 1 },
   ops: { pos: [238, 100, -58], tgt: [158, 8, -142] },
   backLane: { pos: [218, 80, 50], tgt: [146, 4, -14], cut: 0 },
-  weighbridge: { pos: [292, 92, 38], tgt: [196, 4, -58], cut: 0 },
+  weighbridge: { pos: [292, 92, 38], tgt: [196, 4, -58], cut: 0, back: false },   // v28: only stands when the land behind is hidden
   frontStore: { pos: [168, 165, -610], tgt: [150, 0, -455], cut: 0, front: 0 },
+  mill1: { pos: [168, 165, -610], tgt: [150, 0, -455], cut: 0, front: 0, mill: 1 }, mill2: { pos: [168, 165, -610], tgt: [150, 0, -455], cut: 0, front: 0, mill: 2 },   // v27
+  plot6: { pos: [150, 130, -640], tgt: [50, 0, -478], cut: 0, front: 6 },
   junction: { pos: [206, 175, -32], tgt: [208, 0, -142], cut: 0 },
   farm: { pos: [292, 175, -70], tgt: [330, 0, -192] },
   farmer: { pos: [492, 96, -108], tgt: [417, 2, -200] },
@@ -99,6 +104,18 @@ const VIEWS = {
   storeRoof: { pos: [150, 120, -175], tgt: [22, 16, -290] },
   flour: { pos: [250, 120, -250], tgt: [345, 20, -50] },
   flourIn: { pos: [530, 46, -40], tgt: [398, 30, -62], cut: 1 },
+  // v28: the land behind the mill (turns the land on if it is hidden)
+  backAll: { pos: [700, 470, 830], tgt: [215, 0, 250], back: true },
+  backTop: { pos: [120, 1960, 11], tgt: [120, 0, 10], back: true },
+  backGate: { pos: [540, 62, 40], tgt: [405, 8, 52], back: true, cut: 0 },
+  backRice: { pos: [292, 165, 10], tgt: [92, 4, 150], back: true, cut: 0 },
+  backGodownIn: { pos: [200, 150, 60], tgt: [58, 0, 150], back: true, cut: 1 },
+  backBelt: { pos: [-70, 105, -130], tgt: [46, 14, -5], back: true, cut: 0 },
+  backFlour: { pos: [560, 190, 140], tgt: [330, 20, 190], back: true, cut: 0 },
+  backHouses: { pos: [300, 112, 470], tgt: [330, 8, 292], back: true, cut: 0 },
+  backFarms: { pos: [560, 170, 690], tgt: [330, 0, 470], back: true, cut: 0 },
+  backGreenhouse: { pos: [264.7, 11.6, 449], tgt: [266, 2.5, 392], back: true, cut: 0 },
+  backSolar: { pos: [-150, 170, 680], tgt: [100, 0, 440], back: true, cut: 0 },
 };
 
 // front-zone variation views (east of the compound, along the road)
@@ -108,16 +125,19 @@ const VIEWS = {
     const px = cx + Nn[0] * 235 - Uu[0] * 45, py = cy + Nn[1] * 235 - Uu[1] * 45;
     VIEWS['var' + (i + 1)] = { pos: [px, 135, -py], tgt: [cx, 6, -(cy - 8)] };
   });
-  const [ax, ay] = variants.VARIANT_CENTERS[2];                                               // v25: five copies, centred on the 3rd
-  const mx = ax + Uu[0] * 230, my = ay + Uu[1] * 230;
-  VIEWS.variants = { pos: [mx + Nn[0] * 1450, 960, -(my + Nn[1] * 1450)], tgt: [mx, 0, -(my - 20)] };
+  const [ax, ay] = variants.VARIANT_CENTERS[2];                                               // v27: six copies, centred between the 3rd and 4th
+  const mx = ax + Uu[0] * 400, my = ay + Uu[1] * 400;
+  VIEWS.variants = { pos: [mx + Nn[0] * 1700, 1120, -(my + Nn[1] * 1700)], tgt: [mx, 0, -(my - 20)] };
 }
 let tween = null;
 function goTo(name, instant = false) {
-  const v = VIEWS[name]; if (!v) return;
+  const v = (name === 'overview' && state.back) ? VIEWS.backAll : VIEWS[name]; if (!v) return;   // v28: with the land behind shown, Overview takes it in
   const p1 = new THREE.Vector3(...v.pos), t1 = new THREE.Vector3(...v.tgt);
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === name));
   if (v.front !== undefined && v.front !== state.front) { state.front = v.front; applyFront(); }
+  if (v.mill !== undefined && v.mill !== state.mill) { state.mill = v.mill; applyMill(); }
+  if (v.back && !state.back) { state.back = true; applyBack(); }
+  if (v.back === false && state.back) { state.back = false; applyBack(); }
   if (v.cut !== undefined) { const lv = v.cut === true ? Math.max(1, state.cut) : v.cut; if (lv !== state.cut) { state.cut = lv; applyCut(); } }
   if (instant) { camera.position.copy(p1); controls.target.copy(t1); controls.update(); return; }
   tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1, t1, k: 0 };
@@ -125,17 +145,18 @@ function goTo(name, instant = false) {
 
 
 // ---------- toggles ----------
-const state = { labels: true, flow: false, free: true, status: false, cut: 0, options: true, front: 0 };
+const state = { labels: true, flow: false, free: true, status: false, cut: 0, options: true, front: 0, mill: 0, back: true };
 const _lp = new THREE.Vector3(), _tg = new THREE.Vector3();
 let _fc = 0;
 function applyLabels() {
-  const far = camera.position.distanceTo(controls.target) > 720 || camera.position.y < 70;
+  const far = camera.position.distanceTo(controls.target) > 720 || camera.position.y < 70, low = camera.position.y < 30;
   LABELS.forEach(l => {
     const isFree = FREE.includes(l);
     let shown = true; for (let p = l.parent; p; p = p.parent) if (!p.visible) { shown = false; break; }
     const near = !l.userData.cutOnly || l.getWorldPosition(_lp).setY(0).distanceTo(_tg.copy(controls.target).setY(0)) < 190;
     const u = l.userData, cutOk = !u.cutOnly || (state.cut > 0 && near && !(u.groundOnly && state.cut !== 3) && !(u.upper && state.cut === 3) && !(u.upper2 && state.cut >= 2) && !(u.firstOnly && state.cut !== 2));
-    l.visible = shown && state.labels && !(l.userData.tier === 2 && far) && (!isFree || state.free) && cutOk;
+    const nearEye = !low || l.getWorldPosition(_lp).distanceTo(camera.position) < 240;                // v28: at eye level only nearby labels
+    l.visible = shown && state.labels && !(l.userData.tier === 2 && far) && (!isFree || state.free) && cutOk && nearEye;
   });
 }
 function applyCut() {
@@ -148,6 +169,33 @@ function applyCut() {
 }
 function applyOptions() { OPTS.forEach(o => { o.visible = state.options; }); OPTS_OFF.forEach(o => { o.visible = !state.options; }); applyLabels(); }
 // v18: what stands on the real front zone — 0 original (hybrid / today via Options), 1–3 the variations in place
+// ---------- v27: options for the block between the pump plot and the main road (stores + staff flats) ----------
+function applyMill() {
+  MILLS.forEach(o => { o.visible = o.userData.mills.includes(state.mill); });
+  const b = document.getElementById('millCycle');
+  if (b) { b.innerHTML = `Mill front: <b>${front.MILL_NAMES[state.mill]}</b> ▸`; b.classList.toggle('on', state.mill > 0); }
+  if (selBox && !visibleUp(selBox.object)) { scene.remove(selBox); selBox = null; info.hidden = true; }
+  applyLabels();
+}
+document.getElementById('millCycle').addEventListener('click', () => {
+  state.mill = (state.mill + 1) % front.MILL_NAMES.length; applyMill();
+  const t = controls.target; if (state.front > 0 && state.front < 4) { state.front = 0; applyFront(); }   // the block only stands in the original layout and in 4–6
+  const near = (x, y) => Math.hypot(t.x - x, -t.z - y) < 260 && camera.position.distanceTo(t) < 800;
+  const copies = variants.VARIANT_CENTERS.slice(3).some(([cx, cy]) => near(cx + 54, cy - 15));   // the block also stands in the copies of 4–6
+  if (!near(152, 465) && !copies) goTo('frontStore');
+});
+// ---------- v28: show / hide the land behind the mill (hidden = the fields and the closed south wall as they are today) ----------
+function applyBack() {
+  BACKS.forEach(o => { o.visible = state.back; }); BACKS_OFF.forEach(o => { o.visible = !state.back; });
+  const b = document.querySelector('[data-toggle=back]');
+  if (b) { b.classList.toggle('on', state.back); b.innerHTML = `Land behind: <b>${state.back ? 'shown' : 'hidden (as today)'}</b>`; }
+  // the sun's shadow box grows to take in the land behind, and shrinks back (sharper shadows) when it is hidden
+  const c = sun.shadow.camera, e = state.back ? 650 : 430, ty = state.back ? -10 : 290;
+  sun.target.position.set(220, 0, -ty); sun.position.set(220 - 330, 420, -ty + 380);
+  Object.assign(c, { left: -e, right: e, top: e, bottom: -e }); c.updateProjectionMatrix();
+  if (selBox && !visibleUp(selBox.object)) { scene.remove(selBox); selBox = null; info.hidden = true; }
+  applyLabels();
+}
 function applyFront() {
   FRONTS.forEach(o => { o.visible = o.userData.fronts.includes(state.front); });
   const b = document.getElementById('frontCycle');
@@ -157,7 +205,7 @@ function applyFront() {
 }
 const visibleUp = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
 document.getElementById('frontCycle').addEventListener('click', () => {
-  state.front = (state.front + 1) % variants.FRONT_NAMES.length; applyFront();
+  state.front = (state.front + 1) % variants.FRONT_NAMES.length; applyFront(); applyMill();
   // if the front zone is out of view, fly there so the swap is seen
   const t = controls.target; if (Math.hypot(t.x - 98, -t.z - 480) > 260 || camera.position.distanceTo(t) > 900) goTo('front');
 });
@@ -185,6 +233,7 @@ document.querySelectorAll('[data-toggle]').forEach(b => {
     if (k === 'status') applyStatus();
     if (k === 'cut') applyCut();
     if (k === 'options') applyOptions();
+    if (k === 'back') applyBack();
   });
 });
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => goTo(b.dataset.view)));
@@ -269,14 +318,14 @@ function cardHTML(d) {
     ${all.length ? `<ul class="pts">${all.map(x => `<li>${fmtLine(x)}</li>`).join('')}</ul>` : ''}
     ${d.storage ? storeHTML(d.storage) : ''}
     ${d.finance ? finHTML(d.finance) : ''}
-    ${d.compare ? '<button class="cmp">Compare all five</button>' : ''}`;
+    ${d.compare ? '<button class="cmp">Compare all six</button>' : ''}`;
 }
 
 // ---------- compare card for the front-zone variations ----------
 function showCompare() {
   const C = variants.COMPARE, rows = [['Build cost', 'capex'], ['Built area', 'built'], ['Net return', 'net'], ['ROI', 'roi'], ['Payback', 'payback'], ['Effort', 'effort'], ['Main risk', 'risk']];
-  info.innerHTML = `<button class="x" aria-label="Close">×</button><div class="st st-review">Front zone · 5 variations</div><h3>Compare the 5 variations</h3>
-    <div class="kv"><span>Site</span>1–3 use the whole front zone, ≈28,200 sq ft ≈ 6.3 kanal (only the mill’s main road kept). 4–5 keep the original layout (shop row, mill front, stores A + B, staff flats, trolley strip) and replace only the petrol pump, so their build cost includes those parts (≈ Rs 6.4–8.5 cr).</div>
+  info.innerHTML = `<button class="x" aria-label="Close">×</button><div class="st st-review">Front zone · 6 variations</div><h3>Compare the 6 variations</h3>
+    <div class="kv"><span>Site</span>1–3 use the whole front zone, ≈28,200 sq ft ≈ 6.3 kanal (only the mill’s main road kept). 4–6 keep the original layout (shop row, mill front, stores A + B, staff flats, trolley strip) and replace only the petrol pump, so their build cost includes those parts (≈ Rs 6.4–8.5 cr).</div>
     <table class="fin cmpt"><tr><th></th>${C.map(c => `<th>${c.short}</th>`).join('')}</tr>${rows.map(([l, k]) => `<tr><td>${l}</td>${C.map(c => `<td>${c.compare[k]}</td>`).join('')}</tr>`).join('')}</table>
     <p class="fnote">All figures are planning estimates in PKR (Nov 2026 prices), land already owned (≈ Rs 4.8 cr at FBR value, not included). Click a variation in the 3D view for its breakdown, or use “Front zone ▸” to see each one standing on the real site.</p>`;
   info.classList.add('wide', 'xwide'); info.hidden = false;
@@ -328,7 +377,7 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 const clock = new THREE.Clock();
-let lastFar = null;
+let lastFar = null, lastLow = null;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (tween) {
@@ -341,8 +390,9 @@ function frame() {
   controls.update();
   if (state.flow) flow.tick(dt);
   const far = camera.position.distanceTo(controls.target) > 720 || camera.position.y < 70;
-  if (far !== lastFar) { lastFar = far; applyLabels(); }
-  else if (state.cut > 0 && (++_fc % 15 === 0)) applyLabels();   // keep cut-away room labels to the area in view
+  const low = camera.position.y < 30;
+  if (far !== lastFar || low !== lastLow) { lastFar = far; lastLow = low; applyLabels(); }
+  else if ((state.cut > 0 || low) && (++_fc % 15 === 0)) applyLabels();   // keep cut-away room labels to the area in view
   const az = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
   needle.style.transform = `rotate(${(az * 180 / Math.PI).toFixed(1)}deg)`;
   renderer.render(scene, camera); css.render(scene, camera);
@@ -351,6 +401,8 @@ function frame() {
 goTo('overview', true);
 applyOptions();
 applyFront();
+applyMill();   // v27 fix: show only the selected stores + flats option at load
+applyBack();
 applyFree();
 frame();
 window.__ready = true;

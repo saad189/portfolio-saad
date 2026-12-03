@@ -74,7 +74,7 @@
   .lbl.free { background:rgba(213,241,225,.92); color:#17643b; border-color:rgba(23,100,59,.3); }
   .lbl.cut { background:rgba(255,248,230,.95); color:#7a4a00; border-color:rgba(122,74,0,.3); font-size:11px; }
   .lbl.variant { background:#1d2329; color:#fff; font-weight:700; font-size:13px; padding:4px 10px; border-color:transparent; }
-  #info.wide { width:420px; } #info.wide .facts { grid-template-columns:1fr 1fr; } #info.xwide { width:min(720px, calc(100vw - 320px)); }
+  #info.wide { width:420px; } #info.wide .facts { grid-template-columns:1fr 1fr; } #info.xwide { width:min(940px, calc(100vw - 320px)); }
   table.fin { width:100%; border-collapse:collapse; margin-top:4px; font-size:12px; }
   table.fin td, table.fin th { border-top:1px solid var(--line); padding:5px 4px; vertical-align:top; text-align:left; }
   table.fin td:first-child { color:var(--mut); width:42%; } table.fin tr.sub td { font-size:11.5px; color:#6b757e; padding-top:2px; padding-bottom:2px; border-top:none; } table.fin tr.sub td:first-child { padding-left:14px; }
@@ -94,7 +94,7 @@
 <div id="hud" class="panel">
   <button id="hudHide" title="Hide the sidebar (H)" aria-label="Hide the sidebar">«</button>
   <h1>Mill Compound — 3D</h1>
-  <div class="sub">v26 · storage capacity on every store · variation 5 = godowns + karahi restaurant · trade centre = 2 floors of shops · site plan v7 · 1 unit = 1 ft</div>
+  <div class="sub">v28 · the land behind the mill (≈6.1 acres): back gate + weighbridge 2, paddy godown + drying floor, wheat silos + truck bays, 8 houses, smart farms, solar farm · 1 unit = 1 ft</div>
   <div class="grp">Views</div>
   <div class="btns">
     <button data-view="overview" class="on">Overview</button>
@@ -106,7 +106,7 @@
     <button data-view="staffIn">Inside staff flats</button>
     <button data-view="holding">Trolley strip (behind the pump)</button>
     <button data-view="holdingIn">Under the trolley roof</button>
-    <button data-view="frontStore">Stores A + B</button>
+    <button data-view="frontStore">Stores + flats block</button>
     <button data-view="rice">Rice mill</button>
     <button data-view="saila">Saila plant</button>
     <button data-view="hall">Inside the hall</button>
@@ -119,7 +119,7 @@
     <button data-view="hqBack">Lawn + backyard</button>
     <button data-view="hqIn">Inside offices</button>
     <button data-view="ops">Rice mill office</button>
-    <button data-view="weighbridge">Weighbridge (end of road)</button>
+    <button data-view="weighbridge" title="The weighbridge at the end of the main road stands only without the land behind; this view hides the land">Weighbridge (end of road, today)</button>
     <button data-view="backLane">Back lane (finished goods)</button>
     <button data-view="junction">Road junctions (curves)</button>
     <button data-view="farm">Organic farm</button>
@@ -131,15 +131,32 @@
   <div class="grp">Front zone</div>
   <div class="btns">
     <button id="frontCycle" title="Cycle what stands on the real front zone: original hybrid, then each variation in place" style="width:100%; text-align:left">Front zone: <b>Original (hybrid)</b> ▸</button>
+    <button id="millCycle" title="Cycle the block between the pump plot and the main road: stores A + B with the flats between, one big warehouse with the flats by the road, or the warehouse turned east–west with smaller flats by the shops" style="width:100%; text-align:left; margin-top:6px">Mill front: <b>Stores A + B + flats</b> ▸</button>
+  </div>
+  <div class="grp">Land behind the mill (new)</div>
+  <div class="btns">
+    <button data-toggle="back" title="Show or hide everything proposed on the land behind the south wall; hidden shows the fields as they are today" style="width:100%; text-align:left">Land behind: <b>shown</b></button>
+    <button data-view="backAll">Whole area</button>
+    <button data-view="backTop">Top (with the land)</button>
+    <button data-view="backGate">Back gate + weighbridge 2</button>
+    <button data-view="backRice">Paddy godown + drying floor</button>
+    <button data-view="backGodownIn">Inside the godown</button>
+    <button data-view="backBelt">Belt to the saila</button>
+    <button data-view="backFlour">Wheat silos + truck bays</button>
+    <button data-view="backHouses">Houses (8)</button>
+    <button data-view="backFarms">Smart farms</button>
+    <button data-view="backGreenhouse">Inside a greenhouse</button>
+    <button data-view="backSolar">Solar farm</button>
   </div>
   <div class="grp">Variations side by side</div>
   <div class="btns">
-    <button data-view="variants">All five</button>
+    <button data-view="variants">All six</button>
     <button data-view="var1">1 · Petrol pump</button>
     <button data-view="var2">2 · Restaurant + motel</button>
     <button data-view="var3">3 · Market</button>
     <button data-view="var4">4 · Shops + flats</button>
     <button data-view="var5">5 · Godowns + restaurant</button>
+    <button data-view="var6">6 · Trade centre + karahi</button>
     <button id="compareBtn">Compare</button>
   </div>
   <div class="grp">Show</div>
