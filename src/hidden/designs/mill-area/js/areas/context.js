@@ -15,11 +15,11 @@ export function build(scene) {
   // Sargodha–Gujrat Road, parallel to the slanted frontage
   const u = [220 / 228.166, 60.5 / 228.166], n = [-u[1], u[0]];
   const at = (t, off) => [0 + u[0] * t + n[0] * off, 528 + u[1] * t + n[1] * off];
-  slab(g, [at(-900, 10), at(2000, 10), at(2000, 54), at(-900, 54)], 0.1, M.soil, -0.25);        // verge / shoulders
-  slab(g, [at(-900, 18), at(2000, 18), at(2000, 46), at(-900, 46)], 0.2, M.asphalt, -0.2);        // 28 ft carriageway
-  const dash = new THREE.InstancedMesh(new THREE.BoxGeometry(10, 0.1, 0.6), M.whitePaint, 97);
+  slab(g, [at(-900, 10), at(2300, 10), at(2300, 54), at(-900, 54)], 0.1, M.soil, -0.25);        // verge / shoulders
+  slab(g, [at(-900, 18), at(2300, 18), at(2300, 46), at(-900, 46)], 0.2, M.asphalt, -0.2);        // 28 ft carriageway
+  const dash = new THREE.InstancedMesh(new THREE.BoxGeometry(10, 0.1, 0.6), M.whitePaint, 107);
   const mm = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(u[1], u[0]));
-  for (let i = 0; i < 97; i++) { const [x, y] = at(-900 + i * 30, 32); mm.compose(P(x, y, 0.06), q, new THREE.Vector3(1, 1, 1)); dash.setMatrixAt(i, mm); }
+  for (let i = 0; i < 107; i++) { const [x, y] = at(-900 + i * 30, 32); mm.compose(P(x, y, 0.06), q, new THREE.Vector3(1, 1, 1)); dash.setMatrixAt(i, mm); }
   dash.receiveShadow = true; g.add(dash);
   label(g, 'Sargodha – Gujrat Road', ...at(-60, 32), 1, 'road', 1);
   // gate apron joining road to gate
@@ -36,16 +36,23 @@ export function build(scene) {
   // frontage wall (today) — replaced by the pump forecourt and shop row in the front-zone option
   const fwWrap = new THREE.Group(); fwWrap.userData.frontOrig = true; wallG.add(fwWrap);                     // v18: hidden when a front-zone variation stands in place
   const fw = new THREE.Group(); fw.name = 'frontageWall'; fw.userData.optionOff = true; fwWrap.add(fw);
+  // v28: the 25 ft of south wall where the main road meets it is "today" only — the land behind opens it (userData.backOff)
+  const southGap = new THREE.Group(); southGap.name = 'southWallGap'; southGap.userData.backOff = true; wallG.add(southGap);
+  const isSouth = (a, b) => a[0] === 0 && a[1] === 0 && b[0] === 440 && b[1] === 0;
   segs.forEach(([a, b]) => {
     if (a[0] === 220 && a[1] === 588.5) { segBox(fw, [0, 528], gA, 1.1, 9, M.brick); return; }
+    if (isSouth(a, b)) { segBox(wallG, [0, 0], [195, 0], 1.1, 9, M.brick); segBox(wallG, [220, 0], [440, 0], 1.1, 9, M.brick); segBox(southGap, [195, 0], [220, 0], 1.1, 9, M.brick); return; }
     segBox(wallG, a, b, 1.1, 9, M.brick);
   });
-  segs.forEach(([a, b]) => { if (!(a[0] === 220 && a[1] === 588.5)) segBox(wallG, a, b, 1.5, 0.6, M.plaster, 9); });
+  segs.forEach(([a, b]) => {
+    if (isSouth(a, b)) { segBox(wallG, [0, 0], [195, 0], 1.5, 0.6, M.plaster, 9); segBox(wallG, [220, 0], [440, 0], 1.5, 0.6, M.plaster, 9); segBox(southGap, [195, 0], [220, 0], 1.5, 0.6, M.plaster, 9); return; }
+    if (!(a[0] === 220 && a[1] === 588.5)) segBox(wallG, a, b, 1.5, 0.6, M.plaster, 9);
+  });
   segBox(fw, [0, 528], gA, 1.5, 0.6, M.plaster, 9);
   // pilasters every ~20 ft
   segs.forEach(([a, b]) => {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.floor(L / 20), front = a[0] === 220 && a[1] === 588.5;
-    for (let i = 1; i < k; i++) { const t = i / k, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (front && x > 190) continue; box(front ? fw : wallG, x - 0.9, y - 0.9, x + 0.9, y + 0.9, 9.8, M.brick); }
+    for (let i = 1; i < k; i++) { const t = i / k, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (front && x > 190) continue; box(front ? fw : (isSouth(a, b) && x > 195 && x < 220) ? southGap : wallG, x - 0.9, y - 0.9, x + 0.9, y + 0.9, 9.8, M.brick); }
   });
   // ---- main gate: 19 ft pillars, arch beam with the name board, open steel leaves, lamps ----
   const gateG = new THREE.Group(); gateG.name = 'gate'; g.add(gateG);
@@ -91,7 +98,7 @@ export function build(scene) {
   // ---- v20: weighbridge at the south end of the main road (between finished goods and the flour mill), shared by every front-zone layout.
   // Pit-type platform nearly flush with the road; trucks cross it southbound, then turn west into the one-way back lane behind finished
   // goods, north up the west lane and east along the east–west lane back to the main road.
-  const wb = new THREE.Group(); wb.name = 'weighbridge'; g.add(wb);
+  const wb = new THREE.Group(); wb.name = 'weighbridge'; wb.userData.backOff = true; g.add(wb);   // v28: removed when the land behind is shown (it would block the main road)
   const pf = SITE.roads.weighbridge, cab = SITE.roads.weighCabin, bay = SITE.roads.weighBay;
   slabR(wb, bay, 0.28, M.concrete);
   boxR(wb, pf, 0.4, M.steel, 0, false);
@@ -109,16 +116,21 @@ export function build(scene) {
   label(wb, 'Weighbridge', 209.5, 58, 4, 'major', 1);
 
   // ---- trees: boundary rows + outside shelter belts (shisham / eucalyptus) ----
-  const r = rng(21), list = [];
-  for (let t = -400; t < 1900; t += 26) { const [x, y] = at(t, 66 + r() * 6), k = r() < 0.5 ? 1 : 0; if (t > -70 && t < 245) continue; list.push([x, y, 1.0, k]); }   // v18: no tree line across the road in front of the mill
+  const r = rng(21), list = [], onLand = [];     // v28: onLand = trees standing on the land behind today
+  for (let t = -400; t < 2200; t += 26) { const [x, y] = at(t, 66 + r() * 6), k = r() < 0.5 ? 1 : 0; if (t > -70 && t < 245) continue; list.push([x, y, 1.0, k]); }   // v18: no tree line across the road in front of the mill
   for (let y = -60; y < 520; y += 30) list.push([-40 - r() * 8, y, 1.1, 1]);
-  for (let x = -40; x < 480; x += 32) list.push([x, -40 - r() * 8, 1, r() < 0.6 ? 1 : 0]);
-  for (let y = -40; y < 300; y += 30) list.push([480 + r() * 8, y, 1, 0]);
+  for (let x = -40; x < 480; x += 32) { const t = [x, -40 - r() * 8, 1, r() < 0.6 ? 1 : 0]; if (x >= -10 && x < 445) onLand.push(t); else if (x < 445) list.push(t); }
+  for (let y = -40; y < 300; y += 30) { const t = [480 + r() * 8, y, 1, 0]; if (y > -20) list.push(t); }    // v28: none on the village street at y ≈ −56
   for (let x = 240; x < 480; x += 34) list.push([x, 320 + r() * 8, 1, 1]);
   for (let y = 300; y < 610; y += 34) list.push([260 + r() * 8, y, 1, r() < .5 ? 1 : 0]);
   // scattered farm trees
-  for (let i = 0; i < 90; i++) { const x = -900 + r() * 2200, y = -900 + r() * 2200; if (x > -60 && x < 500 && y > -60 && y < 680) continue; if (x > 470 && x < 1900 && y > 500 && y < 1150) continue; list.push([x, y, 0.9 + r() * 0.5, r() < 0.4 ? 1 : 0]); }
+  for (let i = 0; i < 90; i++) {
+    const x = -900 + r() * 2200, y = -900 + r() * 2200; if (x > -60 && x < 500 && y > -60 && y < 680) continue; if (x > 470 && x < 2200 && y > 500 && y < 1300) continue;
+    const t = [x, y, 0.9 + r() * 0.5, r() < 0.4 ? 1 : 0];
+    if (x > 5 && x < 435 && y > -603 && y < -60) onLand.push(t); else if (!(x >= 435 && x < 700 && y > -760 && y < 40)) list.push(t);   // v28
+  }
   trees(g, list);
+  const today = new THREE.Group(); today.name = 'backLandToday'; today.userData.backOff = true; g.add(today); trees(today, onLand, 23);
 
   // neighbouring building behind the saila plant (seen in Saad's photos; assumed to be outside the west wall)
   const nb = new THREE.Group(); nb.name = 'neighbour'; g.add(nb);
