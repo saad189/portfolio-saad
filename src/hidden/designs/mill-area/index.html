@@ -20,7 +20,7 @@
   #view canvas { display:block; }
   .css2d { position:absolute; inset:0; }
   .panel { position:absolute; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 24px rgba(20,30,40,.12); backdrop-filter:blur(6px); }
-  #hud { top:14px; left:14px; padding:12px 14px; width:268px; z-index:5; max-height:calc(100vh - 28px); overflow:auto; }
+  #hud { top:14px; left:14px; padding:12px 14px; width:288px; z-index:5; max-height:calc(100vh - 28px); overflow:auto; }
   #hud h1 { font-size:15px; margin:0; letter-spacing:.2px; padding-right:30px; }
   #hud[hidden], #hudShow[hidden] { display:none; }
   #hudHide { position:absolute; top:9px; right:9px; padding:2px 8px; font-size:15px; line-height:1.2; color:var(--mut); }
@@ -28,6 +28,25 @@
   #hud .sub { color:var(--mut); font-size:12px; margin:2px 0 10px; }
   .grp { font-size:10.5px; text-transform:uppercase; letter-spacing:.7px; color:var(--mut); margin:8px 0 5px; }
   .btns { display:flex; flex-wrap:wrap; gap:5px; }
+  .btns.land { margin:10px 0 4px; gap:0; border:1px solid var(--ink); border-radius:9px; overflow:hidden; }
+  .btns.land button { flex:1 1 0; border:0; border-radius:0; padding:8px 6px; font-weight:650; font-size:13px; }
+  .landNote { font-size:11.5px; color:var(--mut); margin:6px 1px 2px; line-height:1.35; }
+  .btns.quick button { flex:1 1 auto; white-space:nowrap; padding:5px 8px; }
+  .vmenu { display:flex; flex-direction:column; gap:5px; margin-top:6px; }
+  .vrow { display:flex; align-items:center; gap:7px; }
+  .vrow > span { flex:0 0 74px; font-size:11.5px; color:var(--mut); }
+  .vrow select { flex:1 1 auto; min-width:0; font:inherit; font-size:12.5px; padding:5px 24px 5px 8px; border:1px solid var(--line); border-radius:7px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235b6670' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 9px center; color:var(--ink); cursor:pointer; -webkit-appearance:none; appearance:none; }
+  .vrow select:hover { border-color:#9aa6b0; }
+  .vrow select.on { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); font-weight:600; }
+  .vrow select.idle { color:var(--mut); }
+  .vrow select:disabled { opacity:.6; cursor:default; }
+  .vrow button.mini { flex:0 0 auto; padding:5px 8px; }
+  .seg { display:flex; align-items:center; gap:0; margin-top:7px; }
+  .seg > span { flex:0 0 74px; font-size:11.5px; color:var(--mut); margin-right:7px; }
+  .seg button { flex:1 1 auto; border-radius:0; margin-left:-1px; padding:5px 4px; font-size:11.5px; white-space:nowrap; }
+  .seg button:nth-child(2) { border-radius:7px 0 0 7px; margin-left:0; } .seg button:last-child { border-radius:0 7px 7px 0; }
+  .btns.toggles button { padding:4px 8px; font-size:11.5px; }
+  button:disabled { opacity:.55; cursor:default; }
   button { font:inherit; font-size:12px; border:1px solid var(--line); background:#fff; color:var(--ink); padding:5px 9px; border-radius:7px; cursor:pointer; }
   button:hover { border-color:#9aa6b0; }
   button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
@@ -94,79 +113,38 @@
 <div id="hud" class="panel">
   <button id="hudHide" title="Hide the sidebar (H)" aria-label="Hide the sidebar">«</button>
   <h1>Mill Compound — 3D</h1>
-  <div class="sub">v28 · the land behind the mill (≈6.1 acres): back gate + weighbridge 2, paddy godown + drying floor, wheat silos + truck bays, 8 houses, smart farms, solar farm · 1 unit = 1 ft</div>
-  <div class="grp">Views</div>
-  <div class="btns">
+  <div class="sub">v39 · 1 unit = 1 ft · click a building for its card</div>
+  <div class="btns land">
+    <button data-land="current" class="on" title="The original vision on the land the mill owns today">Current Land</button>
+    <button data-land="extended" title="With the land behind the mill bought">Extended Land</button>
+  </div>
+  <div class="landNote" id="landNote"></div>
+
+  <div class="grp">Go to</div>
+  <div class="btns quick">
     <button data-view="overview" class="on">Overview</button>
     <button data-view="top">Top</button>
     <button data-view="gate">From the road</button>
-    <button data-view="front">Front zone</button>
-    <button data-view="pump">Petrol pump (option)</button>
-    <button data-view="staff">Staff flats</button>
-    <button data-view="staffIn">Inside staff flats</button>
-    <button data-view="holding">Trolley strip (behind the pump)</button>
-    <button data-view="holdingIn">Under the trolley roof</button>
-    <button data-view="frontStore">Stores + flats block</button>
-    <button data-view="rice">Rice mill</button>
-    <button data-view="saila">Saila plant</button>
-    <button data-view="hall">Inside the hall</button>
-    <button data-view="riceYard">Open yard (saila access)</button>
-    <button data-view="drying">Store + drying</button>
-    <button data-view="storeRoof">Store roof solar</button>
-    <button data-view="flour">Flour mill</button>
-    <button data-view="flourIn">Inside flour mill</button>
-    <button data-view="hq">Office + flats (one building)</button>
-    <button data-view="hqBack">Lawn + backyard</button>
-    <button data-view="hqIn">Inside offices</button>
-    <button data-view="ops">Rice mill office</button>
-    <button data-view="weighbridge" title="The weighbridge at the end of the main road stands only without the land behind; this view hides the land">Weighbridge (end of road, today)</button>
-    <button data-view="backLane">Back lane (finished goods)</button>
-    <button data-view="junction">Road junctions (curves)</button>
-    <button data-view="farm">Organic farm</button>
-    <button data-view="farmer">Farmer + livestock</button>
-    <button data-view="underSolar">Under the solar shed</button>
-    <button data-view="underSolarTop">Solar shed from above</button>
-    <button data-view="east">East block</button>
   </div>
+  <div id="viewMenu" class="vmenu"></div>
+
   <div class="grp">Front zone</div>
-  <div class="btns">
-    <button id="frontCycle" title="Cycle what stands on the real front zone: original hybrid, then each variation in place" style="width:100%; text-align:left">Front zone: <b>Original (hybrid)</b> ▸</button>
-    <button id="millCycle" title="Cycle the block between the pump plot and the main road: stores A + B with the flats between, one big warehouse with the flats by the road, or the warehouse turned east–west with smaller flats by the shops" style="width:100%; text-align:left; margin-top:6px">Mill front: <b>Stores A + B + flats</b> ▸</button>
+  <div class="vmenu">
+    <label class="vrow"><span>On the plot</span><select id="frontSel" title="What stands on the real front zone: the original hybrid, or one of the 6 variations in place"></select></label>
+    <label class="vrow"><span>Mill front</span><select id="millSel" title="The block between the pump plot and the main road (in Extended Land it is a lawn + mosque)"></select></label>
+    <div class="vrow"><span>Side by side</span><select id="varSel" title="The 6 variations built next to each other along the road"></select><button id="compareBtn" class="mini" title="Compare the 6 variations in a table">Compare</button></div>
   </div>
-  <div class="grp">Land behind the mill (new)</div>
-  <div class="btns">
-    <button data-toggle="back" title="Show or hide everything proposed on the land behind the south wall; hidden shows the fields as they are today" style="width:100%; text-align:left">Land behind: <b>shown</b></button>
-    <button data-view="backAll">Whole area</button>
-    <button data-view="backTop">Top (with the land)</button>
-    <button data-view="backGate">Back gate + weighbridge 2</button>
-    <button data-view="backRice">Paddy godown + drying floor</button>
-    <button data-view="backGodownIn">Inside the godown</button>
-    <button data-view="backBelt">Belt to the saila</button>
-    <button data-view="backFlour">Wheat silos + truck bays</button>
-    <button data-view="backHouses">Houses (8)</button>
-    <button data-view="backFarms">Smart farms</button>
-    <button data-view="backGreenhouse">Inside a greenhouse</button>
-    <button data-view="backSolar">Solar farm</button>
-  </div>
-  <div class="grp">Variations side by side</div>
-  <div class="btns">
-    <button data-view="variants">All six</button>
-    <button data-view="var1">1 · Petrol pump</button>
-    <button data-view="var2">2 · Restaurant + motel</button>
-    <button data-view="var3">3 · Market</button>
-    <button data-view="var4">4 · Shops + flats</button>
-    <button data-view="var5">5 · Godowns + restaurant</button>
-    <button data-view="var6">6 · Trade centre + karahi</button>
-    <button id="compareBtn">Compare</button>
-  </div>
+
   <div class="grp">Show</div>
-  <div class="btns">
+  <div class="btns toggles">
     <button data-toggle="labels">Labels</button>
     <button data-toggle="flow">Material flow</button>
     <button data-toggle="free">Kept free</button>
-    <button data-toggle="cut">Cut-away</button>
-    <button data-toggle="options">Options</button>
+    <button data-toggle="options" title="Proposals on (the plan) or off (today's buildings) where the model has both">Proposals</button>
     <button data-toggle="status">Colour by status</button>
+  </div>
+  <div class="seg" id="cutSeg" title="Cut-away: lift roofs and upper floors to look inside">
+    <span>Cut-away</span><button data-cut="0" class="on" title="Whole buildings">Off</button><button data-cut="1" title="Roofs off: the top floor">Top</button><button data-cut="2" title="The middle floor of 3-storey buildings">Middle</button><button data-cut="3" title="Ground floors">Ground</button>
   </div>
 </div>
 

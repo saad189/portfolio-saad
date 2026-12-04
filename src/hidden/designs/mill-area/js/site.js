@@ -16,7 +16,7 @@ export const SITE = {
   front: { poly: [[0,410],[195,410],[195,ytop(195)],[0,528]] },
   frontStore: { x1: 168, y1: 412, x2: 193, y2: 508 },           // v20: store on the old weighbridge bay (original front zone only); v21: as long as the trolley holding area
   storage:  { x1: 0, y1: 169, x2: 43.2, y2: 410 },
-  dryingYard: { x1: 59, y1: 185, x2: 195, y2: 394 },        // v18: runs east to the main road (the loop's unused east leg is paved in)
+  dryingYard: { x1: 59, y1: 185, x2: 195, y2: 394 },        // v18: runs east to the main road (the loop's unused east leg is paved in); v39: v37's footpath here reverted
   rice: {
     zone:    { x1: 0, y1: 0, x2: 195, y2: 169 },
     saila:   { x1: 0, y1: 84.5, x2: 43.2, y2: 169 },
@@ -35,7 +35,8 @@ export const SITE = {
     laneOffice: { x1: 120, y1: 110, x2: 195, y2: 126 },         // strip in front of the rice office, one-way eastbound to the main road
     yard:     { x1: 43.2, y1: 110, x2: 195, y2: 169 },          // open yard (the rice office stands in its north-east part)
     offices: { x1: 150, y1: 119, x2: 195, y2: 169 },          // plot
-    opsOffice: { x1: 120, y1: 126, x2: 174, y2: 167 },        // building (v16: east 17 ft removed so the lane/main-road corner can be rounded)
+    opsOffice: { x1: 120, y1: 126, x2: 174, y2: 167 },        // building as drawn (v16: east 17 ft removed so the lane/main-road corner can be rounded)
+    opsOfficeDX: -8,                                           // v33: built 8 ft further west → x 112–166, front parking for 3 cars at its east door
   },
   east: {
     parking: { x1: 220, y1: 262, x2: 280, y2: 280.5 },

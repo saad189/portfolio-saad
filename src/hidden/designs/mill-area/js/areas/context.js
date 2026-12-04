@@ -38,21 +38,23 @@ export function build(scene) {
   const fw = new THREE.Group(); fw.name = 'frontageWall'; fw.userData.optionOff = true; fwWrap.add(fw);
   // v28: the 25 ft of south wall where the main road meets it is "today" only — the land behind opens it (userData.backOff)
   const southGap = new THREE.Group(); southGap.name = 'southWallGap'; southGap.userData.backOff = true; wallG.add(southGap);
+  // v33: in Extended Land the south wall is also taken down on the rice side (x 0–195), between the rice mill and the paddy godown + drying floor
+  const southRice = new THREE.Group(); southRice.name = 'southWallRice'; southRice.userData.backOff = true; wallG.add(southRice);
   const isSouth = (a, b) => a[0] === 0 && a[1] === 0 && b[0] === 440 && b[1] === 0;
   segs.forEach(([a, b]) => {
     if (a[0] === 220 && a[1] === 588.5) { segBox(fw, [0, 528], gA, 1.1, 9, M.brick); return; }
-    if (isSouth(a, b)) { segBox(wallG, [0, 0], [195, 0], 1.1, 9, M.brick); segBox(wallG, [220, 0], [440, 0], 1.1, 9, M.brick); segBox(southGap, [195, 0], [220, 0], 1.1, 9, M.brick); return; }
+    if (isSouth(a, b)) { segBox(southRice, [0, 0], [195, 0], 1.1, 9, M.brick); segBox(wallG, [220, 0], [440, 0], 1.1, 9, M.brick); segBox(southGap, [195, 0], [220, 0], 1.1, 9, M.brick); return; }
     segBox(wallG, a, b, 1.1, 9, M.brick);
   });
   segs.forEach(([a, b]) => {
-    if (isSouth(a, b)) { segBox(wallG, [0, 0], [195, 0], 1.5, 0.6, M.plaster, 9); segBox(wallG, [220, 0], [440, 0], 1.5, 0.6, M.plaster, 9); segBox(southGap, [195, 0], [220, 0], 1.5, 0.6, M.plaster, 9); return; }
+    if (isSouth(a, b)) { segBox(southRice, [0, 0], [195, 0], 1.5, 0.6, M.plaster, 9); segBox(wallG, [220, 0], [440, 0], 1.5, 0.6, M.plaster, 9); segBox(southGap, [195, 0], [220, 0], 1.5, 0.6, M.plaster, 9); return; }
     if (!(a[0] === 220 && a[1] === 588.5)) segBox(wallG, a, b, 1.5, 0.6, M.plaster, 9);
   });
   segBox(fw, [0, 528], gA, 1.5, 0.6, M.plaster, 9);
   // pilasters every ~20 ft
   segs.forEach(([a, b]) => {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.floor(L / 20), front = a[0] === 220 && a[1] === 588.5;
-    for (let i = 1; i < k; i++) { const t = i / k, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (front && x > 190) continue; box(front ? fw : (isSouth(a, b) && x > 195 && x < 220) ? southGap : wallG, x - 0.9, y - 0.9, x + 0.9, y + 0.9, 9.8, M.brick); }
+    for (let i = 1; i < k; i++) { const t = i / k, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (front && x > 190) continue; box(front ? fw : (isSouth(a, b) && x > 195 && x < 220) ? southGap : (isSouth(a, b) && x < 195) ? southRice : wallG, x - 0.9, y - 0.9, x + 0.9, y + 0.9, 9.8, M.brick); }
   });
   // ---- main gate: 19 ft pillars, arch beam with the name board, open steel leaves, lamps ----
   const gateG = new THREE.Group(); gateG.name = 'gate'; g.add(gateG);
@@ -132,14 +134,7 @@ export function build(scene) {
   trees(g, list);
   const today = new THREE.Group(); today.name = 'backLandToday'; today.userData.backOff = true; g.add(today); trees(today, onLand, 23);
 
-  // neighbouring building behind the saila plant (seen in Saad's photos; assumed to be outside the west wall)
-  const nb = new THREE.Group(); nb.name = 'neighbour'; g.add(nb);
-  const grey = M.brick.clone(); grey.color = new THREE.Color(0xb9b6b2);
-  box(nb, -64, 62, -2, 138, 26, grey); box(nb, -64.5, 61.5, -1.5, 138.5, 1, M.plaster, 26);
-  for (let i = 0; i < 6; i++) { cyl(nb, -12, 96 + i * 6, 2, 5, M.whitePaint, 27, 16); hopper(nb, -12, 96 + i * 6, 24.5, 2.8, 2.8, 0.6, 0.6, 2.5, M.whitePaint); }
-  segBox(nb, [-12, 92], [-12, 134], 1.2, 1.2, M.steelBlue, 33);
-  box(nb, -30, 140, -4, 160, 16, M.brick);
-  tag(nb, null, { name: 'Neighbouring building (assumed)', status: 'review', size: '≈62 × 76 ft, ≈26 ft high (estimated)', notes: 'The grey brick building with a row of white cyclones seen behind the saila plant in the photos. Assumed to be a neighbour outside the west wall; size and position are estimates.', round: 3 });
+  // v33: the assumed neighbouring building behind the saila plant is removed (Saad)
 
   // road traffic for scale
   truck(g, ...at(430, 25), Math.atan2(u[1], u[0]) - Math.PI / 2, true);

@@ -212,10 +212,14 @@ export function initTextures() {
     x.fillStyle = '#b8404b'; x.font = 'bold 74px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('AL-SADIQ FLOUR MILLS', 512, 68);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
   })();
-  T.gateSign = (() => {
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d');
-    x.fillStyle = '#1f5e3a'; x.fillRect(0, 0, 1024, 128); x.strokeStyle = '#e8c35a'; x.lineWidth = 8; x.strokeRect(4, 4, 1016, 120);
-    x.fillStyle = '#ffffff'; x.font = 'bold 56px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('MASHALLAH RICE MILL  ·  AL-SADIQ FLOUR MILLS', 512, 68);
+  T.gateSign = (() => {                                                                              // v38: two lines, sized to fit between the pillars
+    const W = 2048, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    x.fillStyle = '#1f5e3a'; x.fillRect(0, 0, W, H); x.strokeStyle = '#e8c35a'; x.lineWidth = 12; x.strokeRect(6, 6, W - 12, H - 12);
+    x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const fit = (txt, size, maxW) => { x.font = `bold ${size}px Georgia, serif`; const w = x.measureText(txt).width; if (w > maxW) x.font = `bold ${Math.floor(size * maxW / w)}px Georgia, serif`; };
+    fit('MASHALLAH RICE MILL', 84, W * 0.7); x.fillText('MASHALLAH RICE MILL', W / 2, 80);
+    x.fillStyle = '#e8c35a'; x.fillRect(W * 0.3, 127, W * 0.4, 3); x.fillStyle = '#ffffff';
+    fit('AL-SADIQ FLOUR MILLS', 84, W * 0.7); x.fillText('AL-SADIQ FLOUR MILLS', W / 2, 182);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
   })();
   T.beige = facade({ wall: '#d9c8ad', glass: ['#30495b', '#7894a8'], frame: '#3a3f44', tileW: 8, tileH: 11, winW: 6.4, winH: 7.5, sill: 1.5 });
@@ -341,6 +345,7 @@ export function initMaterials() {
     fin: std({ color: 0xb9bec4, metalness: 0.6, roughness: 0.35 }),
     darkMetal: std({ color: 0x2f3337, metalness: 0.5, roughness: 0.45 }),
     cushion: std({ color: 0x5a6f82, roughness: 0.9 }), bedding: std({ color: 0xe8e2d4, roughness: 0.9 }),
+    paver: std({ color: 0xc7ab98, roughness: 0.95 }), kerb: std({ color: 0xa7a59f, roughness: 0.85 }),   // v37: footpath tuff tiles + kerb stones
     tile: std({ color: 0xcfc8bc, roughness: 0.7 }), partition: std({ color: 0xf1eee8, roughness: 0.85 }),
     brickFace: std({ map: T.brick, color: 0xd28a6a }),
   });
@@ -748,6 +753,27 @@ export function bed(parent, x1, y1, x2, y2, z) { box(parent, x1, y1, x2, y2, 1.4
 export function counter(parent, x1, y1, x2, y2, z, h = 3, mat = M.labBench) { box(parent, x1, y1, x2, y2, h, mat, z); }
 
 // solar panel array (one box, UVs in feet); rotX tilts the south edge down, rotZ follows a roof slope
+// v37: footpath — 5 ft of tuff-tile pavers on a slab raised ≈6 in, kerb stones on the road side(s) ('N' 'S' 'E' 'W'), joints every 5 ft
+export function footpath(parent, r, sides = [], info = null) {
+  const g = new THREE.Group(); g.name = 'footpath'; parent.add(g);
+  box(g, r.x1, r.y1, r.x2, r.y2, 0.5, M.paver, 0, false);
+  const k = 0.45;
+  sides.forEach(sd => {
+    const b = { N: [r.x1, r.y2 - k, r.x2, r.y2], S: [r.x1, r.y1, r.x2, r.y1 + k], E: [r.x2 - k, r.y1, r.x2, r.y2], W: [r.x1, r.y1, r.x1 + k, r.y2] }[sd];
+    box(g, b[0], b[1], b[2], b[3], 0.62, M.kerb, 0, false);
+  });
+  const alongY = (r.y2 - r.y1) > (r.x2 - r.x1);
+  if (alongY) for (let y = r.y1 + 5; y < r.y2 - 1; y += 5) box(g, r.x1 + .1, y - .04, r.x2 - .1, y + .04, 0.01, M.kerb, 0.5, false);
+  else for (let x = r.x1 + 5; x < r.x2 - 1; x += 5) box(g, x - .04, r.y1 + .1, x + .04, r.y2 - .1, 0.01, M.kerb, 0.5, false);
+  if (info) tag(g, r, info);
+  return g;
+}
+export const FOOTPATH_CARD = {
+  name: 'Footpaths (v37)', status: 'new', size: '5 ft wide · tuff-tile pavers on a raised kerb', area: '≈775 ft of footpath (Extended Land only)', round: 39,
+  notes: 'v37 (Saad): footpaths where people walk next to traffic. 5 ft wide, interlocking tuff tiles on a slab raised ≈6 in above the road, kerb stones on the road side, the street lights stand on them. (v39: the one along the drying yard was taken out again, the yard is back to full width.) (1) Mill front (Extended Land): along the main road past the lawn and the mosque (≈102 ft); the lawn is 5 ft narrower and the mosque moved 5 ft west, so its gateway opens onto the footpath. (2) The second street (Extended Land), both sides: on the houses’ side from the main road to the gate, past the guard post — the 7 houses and the guard post moved 5 ft north (their back courtyards are now ≈3 ft light-and-air gaps; car porch, lawn and house unchanged); on the farms’ side from the main road to the gate, taken from the gravel path in front of the greenhouses (12 → 9 ft). (3) Solar farm (Extended Land): along the main road from the top of the solar farm to the turning circle (≈240 ft); its fence moved 1.6 ft in, no panels lost.',
+  finance: { rows: [['Build cost', 'Rs 0.12–0.19 cr'], ['— inside the compound: mill front 102 ft ≈510 sq ft', 'Rs 0.015–0.025 cr'], ['— land behind: second street both sides ≈435 ft + solar farm edge ≈240 ft ≈3,380 sq ft', 'Rs 0.1–0.16 cr'], ['Rates', 'tuff tiles on sand + slab Rs 180–300 per sq ft · kerb stones Rs 500–800 per ft']], note: 'Planning estimate at Dec 2026 prices (±40 % until quotations).' },
+};
+
 export function solarArray(parent, cx, cy, z, len, depth, rotX = 0, rotZ = 0) {
   const g = new THREE.BoxGeometry(len, 0.25, depth), uv = g.attributes.uv;
   for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * len, uv.getY(k) * depth);
