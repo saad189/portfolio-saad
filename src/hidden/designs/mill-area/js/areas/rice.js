@@ -95,10 +95,16 @@ export function build(scene) {
   tag(ln, null, { name: 'Truck circulation (one-way loop)', status: 'infra', size: 'Back lane ≈15 ft · west lane ≈15 ft · office strip 16 ft · east apron ≈17.5 ft', notes: 'v23: with the rice mill hall against the south wall, trucks go round it one way. From the weighbridge at the end of the main road: west along the back lane behind the hall, north up the west lane (between the boiler and the hall), into the open yard, then east along the strip in front of the rice office back to the main road. Dispatch trucks turn off that strip into the east apron, load at the four docks and carry on south into the back lane. Each lane takes one truck at a time; the open yard is where trucks and tractor-trolleys wait or turn. The old two-way lanes (west lane, east–west lane, link to the drying loop) are gone: the yard now opens straight onto the drying loop’s south side.', round: 23 });
   label(ln, 'Back lane · one-way ≈15 ft', 140, 8, 3, 'road', 2); label(ln, 'West lane · one-way', 50.6, 50, 3, 'road', 2);
   label(ln, 'One-way to the main road', 160, 118, 3, 'road', 2); label(ln, 'Dock apron', 186.8, 82, 3, 'road', 2);
-  freeZone(g, { x1: 60, y1: 113, x2: 117, y2: 166 }, 'Open yard · access to the saila plant');
-  // v17: the space freed by shortening the rice office (x 174–195 × y 126–167) is left open and paved; bollards protect the office's east door
-  slab(ln, [[174, 126], [195, 126], [195, 167], [174, 167]], 0.27, M.road);
-  [[175.5, 132], [175.5, 144], [175.5, 150]].forEach(([x, y]) => cyl(ln, x, y, 0.35, 3, M.yellow, 0.27, 10));
+  freeZone(g, { x1: 60, y1: 113, x2: 108, y2: 166 }, 'Open yard · access to the saila plant');
+  // v17: the space freed by shortening the rice office is open paving. v33: the office moved 8 ft west, so the strip in front of its
+  // east door (x 166–195) holds 3 nose-in car bays (y 141–168), a walkway along the office and bollards by the door
+  slab(ln, [[166, 126], [195, 126], [195, 169], [166, 169]], 0.27, M.road);
+  slab(ln, [[166, 126.5], [170, 126.5], [170, 168.5], [166, 168.5]], 0.36, M.slab);
+  [141.5, 150.5, 159.5, 168.5].forEach(y => box(ln, 170.5, y - .15, 187, y + .15, 0.05, M.whitePaint, 0.28, false));
+  [146, 155, 164].forEach(y => box(ln, 171, y - 2.5, 171.8, y + 2.5, 0.4, M.yellow, 0.28));
+  [[0x1f2a44, 146], [0xffffff, 164]].forEach(([c, y]) => car(ln, 179, y, Math.PI / 2, c));
+  [[169.6, 128], [169.6, 132.5], [169.6, 140]].forEach(([x, y]) => cyl(ln, x, y, 0.35, 3, M.yellow, 0.36, 10));
+  label(ln, 'Office parking · 3', 179, 155, 3, 'road', 2);
 
   // ---------- rice mill operations office (v7, offices.js) ----------
   offices.buildOps(g);

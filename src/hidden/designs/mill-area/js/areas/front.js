@@ -30,7 +30,8 @@ export function keptParts(parent, copy = false) {
   hybrid(g, 'kept', copy);
   // v27: the block between the pump plot and the main road (stores + staff flats) has 3 options, switched by "Mill front ▸";
   // userData.mills lists the option each part shows in (a wrapper of its own, so it never clashes with the Options flag)
-  const ob = new THREE.Group(); ob.name = 'millBlock'; if (!copy) ob.userData.option = true; g.add(ob);
+  const ob = new THREE.Group(); ob.name = 'millBlock'; if (!copy) ob.userData.option = true;
+  if (copy) g.add(ob); else { const mw = new THREE.Group(); mw.name = 'millBlockCurrent'; mw.userData.backOff = true; g.add(mw); mw.add(ob); }   // v29: Extended Land turns this block into a lawn
   MILL_OPTIONS.forEach((fn, k) => { const w = new THREE.Group(); w.name = 'millOption' + k; w.userData.mills = [k]; ob.add(w); fn(w); });
   if (copy) g.traverse(o => { delete o.userData.option; });
   return g;
@@ -71,11 +72,11 @@ const MILL_OPTIONS = [
 // bathrooms + wuzu, mosque room by the entrance. 1st: 7 staff rooms + shared bathrooms by the stair. 2nd: 4 family flats.
 export const STAFF_FLATS = { x0: 135.5, y0: 410.6, len: 99, dep: 20, gal: 5.5, core: 9.5 };
 // v27: cfg.S moves / resizes it, cfg.map 'ew' turns it east–west (u along x, gallery on the north), cfg.small = the 5-bay version
-function staffFlats(g, cfg = {}) {
+export function staffFlats(g, cfg = {}) {
   const sf = new THREE.Group(); sf.name = 'staffFlats'; g.add(sf);
-  const S = { ...STAFF_FLATS, ...(cfg.S || {}) }, EW = cfg.map === 'ew', SMALL = !!cfg.small, NB = SMALL ? 5 : 8;
+  const S = { ...STAFF_FLATS, ...(cfg.S || {}) }, EW = cfg.map === 'ew' || cfg.map === 'ews', FLIP = cfg.map === 'ews', SMALL = !!cfg.small, NB = SMALL ? 5 : 8;   // v29: 'ews' = east–west, gallery on the south
   const FH = 10.5, FL = 3, BW = S.len / NB, T = pumpTex();
-  const PT = EW ? (u, v) => [S.x0 + u, S.y0 + v] : (u, v) => [S.x0 + v, S.y0 + u];
+  const PT = EW ? (FLIP ? (u, v) => [S.x0 + u, S.y0 - v] : (u, v) => [S.x0 + u, S.y0 + v]) : (u, v) => [S.x0 + v, S.y0 + u];
   const LR = (u1, v1, u2, v2) => { const [a, b] = PT(u1, v1), [c, d] = PT(u2, v2); return { x1: Math.min(a, c), y1: Math.min(b, d), x2: Math.max(a, c), y2: Math.max(b, d) }; };
   const B = (grp, u1, v1, u2, v2, h, mat, z = 0, cast = true) => { const r = LR(u1, v1, u2, v2); return box(grp, r.x1, r.y1, r.x2, r.y2, h, mat, z, cast); };
   const BED = (grp, u1, v1, u2, v2, z) => { const r = LR(u1, v1, u2, v2); bed(grp, r.x1, r.y1, r.x2, r.y2, z); };
@@ -83,7 +84,7 @@ function staffFlats(g, cfg = {}) {
   const up = (o) => { o.userData.upper = true; return o; }, up2 = (o) => { o.userData.upper = true; o.userData.upper2 = true; return o; }, cut = (o) => { o.userData.cut = true; return o; };
   const R = LR(0, 0, S.len, S.dep), C = LR(S.len, 0, S.len + S.core, S.dep + S.gal), plot = LR(-0.6, -0.6, S.len + S.core + 0.6, S.dep + S.gal + 0.6);
   slab(sf, [[plot.x1, plot.y1], [plot.x2, plot.y1], [plot.x2, plot.y2], [plot.x1, plot.y2]], 0.3, M.slab);
-  [floorsBlock(sf, R, FL, FH, M.beige, { parapet: 3, colSpacing: 12.4, sides: EW ? { N: M.plaster } : { E: M.plaster }, bands: M.plaster }),
+  [floorsBlock(sf, R, FL, FH, M.beige, { parapet: 3, colSpacing: 12.4, sides: EW ? (FLIP ? { S: M.plaster } : { N: M.plaster }) : { E: M.plaster }, bands: M.plaster }),
    floorsBlock(sf, C, FL, FH, M.plaster, { parapet: 3, colSpacing: 9 })].forEach(fb => fb.children.forEach(m => { if (m.userData.upper && m.position.y > 1.9 * FH) m.userData.upper2 = true; }));
   cut(B(sf, S.len, 4, S.len + S.core, 16, 8, M.plaster, FL * FH));                                                // stair head room on the roof
   // open gallery (east): floor slabs, columns, railings, roof; unit doors + small gallery windows (west windows from the facade texture)
@@ -130,8 +131,14 @@ function staffFlats(g, cfg = {}) {
   [10.6, 15.2].forEach(v => B(g0, k4 + 2.5, v - .5, k4 + 9.8, v + .5, 1.5, M.wood, z0));
   bathBlock(g0, BW * 5, z0, 3, true);
   const m0 = BW * 6, mc = BW * 7;                                                                                  // mosque: mihrab on the west (qibla) wall
-  B(g0, mc - 2.6, 0.8, mc + 2.6, 1.5, 8.2, T.dome, z0); B(g0, mc + 3.2, 1.5, mc + 6, 4.4, 3, M.wood, z0); B(g0, mc + 3.2, 1.5, mc + 6, 2.6, 1.4, M.wood, z0 + 3);
-  for (let i = 0; i < 4; i++) B(g0, m0 + 1.4, 3.4 + i * 3.6, m0 + 2 * BW - 1.4, 6.2 + i * 3.6, 0.08, SFM().rug, z0, false);   // prayer-rug rows parallel to the qibla wall
+  if (!EW) {
+    B(g0, mc - 2.6, 0.8, mc + 2.6, 1.5, 8.2, T.dome, z0); B(g0, mc + 3.2, 1.5, mc + 6, 4.4, 3, M.wood, z0); B(g0, mc + 3.2, 1.5, mc + 6, 2.6, 1.4, M.wood, z0 + 3);
+    for (let i = 0; i < 4; i++) B(g0, m0 + 1.4, 3.4 + i * 3.6, m0 + 2 * BW - 1.4, 6.2 + i * 3.6, 0.08, SFM().rug, z0, false);   // prayer-rug rows parallel to the qibla wall
+  } else {                                                                                                          // v29: east–west — the qibla wall is the mosque's west partition (u = m0)
+    const vc = S.dep / 2;
+    B(g0, m0 + 0.8, vc - 2.6, m0 + 1.5, vc + 2.6, 8.2, T.dome, z0); B(g0, m0 + 1.5, vc + 3.2, m0 + 4.4, vc + 6, 3, M.wood, z0);
+    for (let i = 0; i < 5; i++) B(g0, m0 + 3.4 + i * 3.6, 1.4, m0 + 6.2 + i * 3.6, S.dep - 1.4, 0.08, SFM().rug, z0, false);
+  }
   B(g0, m0 + 0.6, 17.6, m0 + 3, 19.5, 4.5, M.wood, z0); person(g0, ...PT(mc, 9), z0, M.kurta3);
   cl('Mosque room · ≈40–50', mc, 10, z0 + 4, 'groundOnly'); cl('Bathrooms + wuzu', BW * 5.5, 10, z0 + 4, 'groundOnly');
   cl('Kitchen + eating', BW * 4.5, 10, z0 + 4, 'groundOnly'); cl('Bachelor rooms · 16 beds', BW * 2, 10, z0 + 4, 'groundOnly');
@@ -180,7 +187,7 @@ function staffFlats(g, cfg = {}) {
   cl('Family flats · 2 (own bath + kitchen)', S.len / 2, 10, zt + 4, 'upper2');
   }
   // mosque sign over its doors, facing the gallery (east when north–south, north when east–west)
-  const ms = pumpSign(sf, T.masjid, 12, 1.6, ...PT(SMALL ? BW : BW * 7, S.dep + 0.45), 8.3, EW ? Math.PI : Math.PI / 2); ms.userData.cut = true;
+  const ms = pumpSign(sf, T.masjid, 12, 1.6, ...PT(SMALL ? BW : BW * 7, S.dep + 0.45), 8.3, FLIP ? 0 : EW ? Math.PI : Math.PI / 2); ms.userData.cut = true;
   // roof (hidden in cut-away): tanks + solar rows
   const roofG = new THREE.Group(); roofG.userData.cut = true; sf.add(roofG);
   [10, 35, 60, 85].filter(u => u < S.len - 4).forEach(u => waterTank(roofG, ...PT(u, 3.5), FL * FH));

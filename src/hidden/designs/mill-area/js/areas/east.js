@@ -10,6 +10,7 @@ import * as offices from './offices.js';
 
 export function build(scene) {
   const E = SITE.east, g = new THREE.Group(); g.name = 'east'; scene.add(g);
+  g.userData.backOff = true;                                                                   // v29: Extended Land clears the whole east block for the grand head office
 
   // ---------- drop-off drive (old parking strip): porte-cochère + 3 parallel spaces (v14: no car park under the solar shed any more) ----------
   const pk = new THREE.Group(); g.add(pk);
