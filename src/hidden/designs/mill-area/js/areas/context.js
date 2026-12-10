@@ -24,13 +24,14 @@ export function build(scene) {
   label(g, 'Sargodha – Gujrat Road', ...at(-60, 32), 1, 'road', 1);
   // gate apron joining road to gate
   const gA = [195, ytop(195)], gB = [220, 588.5];
-  slab(g, [gA, gB, [gB[0] + n[0] * 20 + 10, gB[1] + n[1] * 20], [gA[0] + n[0] * 20 - 10, gA[1] + n[1] * 20]], 0.2, M.road, -0.15);
+  const apron = new THREE.Group(); apron.name = 'gateApron'; apron.userData.ultraOff = true; g.add(apron);   // v43: Ultra moves the main gate to x 214–238
+  slab(apron, [gA, gB, [gB[0] + n[0] * 20 + 10, gB[1] + n[1] * 20], [gA[0] + n[0] * 20 - 10, gA[1] + n[1] * 20]], 0.2, M.road, -0.15);
 
   // compound ground
   slab(g, SITE.boundary, 0.1, M.soil, -0.1);
 
   // boundary wall (9 ft brick, plastered coping); gate gap on the frontage at x 195–220
-  const wallG = new THREE.Group(); wallG.name = 'wall'; g.add(wallG);
+  const wallG = new THREE.Group(); wallG.name = 'wall'; wallG.userData.ultraOff = true; g.add(wallG);   // v43: Ultra Extended Land has its own boundary
   const B = SITE.boundary, segs = [];
   for (let i = 0; i < B.length; i++) segs.push([B[i], B[(i + 1) % B.length]]);
   // frontage wall (today) — replaced by the pump forecourt and shop row in the front-zone option
@@ -57,7 +58,7 @@ export function build(scene) {
     for (let i = 1; i < k; i++) { const t = i / k, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; if (front && x > 190) continue; box(front ? fw : (isSouth(a, b) && x > 195 && x < 220) ? southGap : (isSouth(a, b) && x < 195) ? southRice : wallG, x - 0.9, y - 0.9, x + 0.9, y + 0.9, 9.8, M.brick); }
   });
   // ---- main gate: 19 ft pillars, arch beam with the name board, open steel leaves, lamps ----
-  const gateG = new THREE.Group(); gateG.name = 'gate'; g.add(gateG);
+  const gateG = new THREE.Group(); gateG.name = 'gate'; gateG.userData.ultraOff = true; g.add(gateG);
   [gA, gB].forEach(([x, y]) => { box(gateG, x - 1.8, y - 1.8, x + 1.8, y + 1.8, 19, M.brick); box(gateG, x - 2.2, y - 2.2, x + 2.2, y + 2.2, 1, M.plaster, 19); cyl(gateG, x, y, 0.7, 1.6, M.whitePaint, 20, 10); });
   segBox(gateG, gA, gB, 1.4, 3.6, M.plaster, 15.4);
   const fa = Math.atan2(gB[1] - gA[1], gB[0] - gA[0]);
@@ -76,7 +77,7 @@ export function build(scene) {
   label(gateG, 'Main gate', 207.5, 588, 25, 'major', 1);
 
   // ---- internal roads ----
-  const roads = new THREE.Group(); roads.name = 'roads'; g.add(roads);
+  const roads = new THREE.Group(); roads.name = 'roads'; roads.userData.ultraOff = true; g.add(roads);
   slab(roads, [[195.5, 0], [219.5, 0], [219.5, 588.2], [195.5, ytop(195.5)]], 0.25, M.road);
   slab(roads, [[195, 0], [195.5, 0], [195.5, ytop(195.5)], [195, ytop(195)]], 0.3, M.grass);
   slab(roads, [[219.5, 0], [220, 0], [220, 280.5], [219.5, 280.5]], 0.3, M.grass);
@@ -119,12 +120,13 @@ export function build(scene) {
 
   // ---- trees: boundary rows + outside shelter belts (shisham / eucalyptus) ----
   const r = rng(21), list = [], onLand = [];     // v28: onLand = trees standing on the land behind today
-  for (let t = -400; t < 2200; t += 26) { const [x, y] = at(t, 66 + r() * 6), k = r() < 0.5 ? 1 : 0; if (t > -70 && t < 245) continue; list.push([x, y, 1.0, k]); }   // v18: no tree line across the road in front of the mill
+  for (let t = -400; t < 2200; t += 26) { const [x, y] = at(t, 66 + r() * 6), k = r() < 0.5 ? 1 : 0; if (t > -70 && t < 500) continue; list.push([x, y, 1.0, k]); }   // v18: no tree line across the road in front of the mill; v47 (Saad): none in front of the whole frontage up to the flour gate (Ultra) either
   for (let y = -60; y < 520; y += 30) list.push([-40 - r() * 8, y, 1.1, 1]);
   for (let x = -40; x < 480; x += 32) { const t = [x, -40 - r() * 8, 1, r() < 0.6 ? 1 : 0]; if (x >= -10 && x < 445) onLand.push(t); else if (x < 445) list.push(t); }
   for (let y = -40; y < 300; y += 30) { const t = [480 + r() * 8, y, 1, 0]; if (y > -20) list.push(t); }    // v28: none on the village street at y ≈ −56
-  for (let x = 240; x < 480; x += 34) list.push([x, 320 + r() * 8, 1, 1]);
-  for (let y = 300; y < 610; y += 34) list.push([260 + r() * 8, y, 1, r() < .5 ? 1 : 0]);
+  const fieldsE = [];                                                                                   // v43: trees on the fields east of the main road (the Ultra front piece)
+  for (let x = 240; x < 480; x += 34) (x < 445 ? fieldsE : list).push([x, 320 + r() * 8, 1, 1]);
+  for (let y = 300; y < 610; y += 34) fieldsE.push([260 + r() * 8, y, 1, r() < .5 ? 1 : 0]);
   // scattered farm trees
   for (let i = 0; i < 90; i++) {
     const x = -900 + r() * 2200, y = -900 + r() * 2200; if (x > -60 && x < 500 && y > -60 && y < 680) continue; if (x > 470 && x < 2200 && y > 500 && y < 1300) continue;
@@ -132,7 +134,10 @@ export function build(scene) {
     if (x > 5 && x < 435 && y > -603 && y < -60) onLand.push(t); else if (!(x >= 435 && x < 700 && y > -760 && y < 40)) list.push(t);   // v28
   }
   trees(g, list);
-  const today = new THREE.Group(); today.name = 'backLandToday'; today.userData.backOff = true; g.add(today); trees(today, onLand, 23);
+  const fe = new THREE.Group(); fe.name = 'frontFieldTrees'; fe.userData.ultraOff = true; g.add(fe); trees(fe, fieldsE, 25);
+  // v40: trees on today's fields north of the red line (y −394) go in both Extended modes; south of it only in Super Extended Land
+  const today = new THREE.Group(); today.name = 'backLandToday'; today.userData.backOff = true; g.add(today); trees(today, onLand.filter(t => t[1] >= -396), 23);
+  const todayS = new THREE.Group(); todayS.name = 'backLandTodaySouth'; todayS.userData.superOff = true; g.add(todayS); trees(todayS, onLand.filter(t => t[1] < -396), 24);
 
   // v33: the assumed neighbouring building behind the saila plant is removed (Saad)
 

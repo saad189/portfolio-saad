@@ -28,7 +28,8 @@ export function build(scene) {
   tower(g); bran(g); wheat(g); pack(g); annex(g); solar(g);
   // trucks side-loading parallel to the building
   truck(g, 330, 104.5, -Math.PI / 2, true); person(g, 322, 100.5, 0.2); person(g, 338, 100.5, 0.2, M.kurta2);
-  truck(g, 229.5, 30, 0, false); person(g, 236, 22, 0.2, M.kurta3);
+  const ws = new THREE.Group(); ws.name = 'flourWestStrip'; ws.userData.ultraOff = true; g.add(ws);   // v43: the Ultra main road runs here
+  truck(ws, 229.5, 30, 0, false); person(ws, 236, 22, 0.2, M.kurta3);
   label(g, 'Al-Sadiq Flour Mills · one building', 340, 50, 92, 'major', 1);
   return g;
 }

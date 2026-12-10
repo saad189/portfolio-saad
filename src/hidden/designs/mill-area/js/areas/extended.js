@@ -9,7 +9,10 @@
 //    v37: a 5 ft footpath along the main road (x 190–195); the lawn ends at x 190 and the mosque moved 5.2 ft west.
 // Everything here carries userData.back (shown with "Extended Land").
 import * as THREE from 'three';
-import { M, P, box, slab, segBox, cyl, label, tag, trees, car, truck, person, solarArray, desk, table, sofa, bed, stairFlight, strut, mergeByMaterial, footpath, FOOTPATH_CARD } from '../lib.js';
+import { M, P, box, slab, segBox, cyl, label, tag, trees, car, truck, person, solarArray, desk, table, sofa, bed, stairFlight, strut, mergeByMaterial, footpath, FOOTPATH_CARD,
+  gableShed, shutter, hopper, roundRectPts } from '../lib.js';
+import { SITE } from '../site.js';
+import { YARD_R } from './storage.js';
 
 const ROUND = 30;
 let _xm = null;
@@ -64,12 +67,13 @@ function walls(g, list, z, mat = M.partition, h = 9.4) { list.forEach(([a, b, c,
 
 export function build(scene) {
   const g = new THREE.Group(); g.name = 'extendedCompound'; scene.add(g);
-  const on = new THREE.Group(); on.userData.back = true; g.add(on);
+  const on = new THREE.Group(); on.userData.back = true; on.userData.ultraOff = true; g.add(on);
   campus(on);
   flourFront(on);
+  frontGodown(on);                                                                 // v44: the paddy godown where the drying yard was
   // mill-front lawn + mosque + rest area: only where the original (hybrid) front zone or variations 4–6 stand in place
   const fw = new THREE.Group(); fw.userData.fronts = [0, 4, 5, 6]; g.add(fw);
-  const fl = new THREE.Group(); fl.userData.back = true; fw.add(fl);
+  const fl = new THREE.Group(); fl.userData.back = true; fl.userData.ultraOff = true; fw.add(fl);
   frontLawn(fl);
   mergeByMaterial(on); mergeByMaterial(fl);
   return g;
@@ -117,7 +121,31 @@ function campus(parent) {
   box(pkS, 234.5, 260.2, 436, 260.8, 1.1, X.white, 9.4); box(pkS, 234.5, 279.6, 436, 280.2, 1.1, X.white, 10.1);
   box(pkS, 236, 264, 436, 264.4, 0.15, X.media, 9.3);                                             // LED strip under the front edge
   label(pkS, 'Parking shed · 21 bays', 336, 266, 13, '', 2);
-  // ---- building ----
+  hqBuilding(c);
+  // ---- south: reflecting pool, deck, the lawn (v30: half as deep), walks, pergola, benches, trees ----
+  slab(c, [[310, 168], [416, 168], [416, 176], [310, 176]], 0.5, M.stoneDark); slab(c, [[311, 169], [415, 169], [415, 175], [311, 175]], 0.55, X.pool);
+  slab(c, [[304, 176], [422, 176], [422, 178], [304, 178]], 0.6, X.deck);
+  slab(c, [[251, 156], [257, 156], [257, 186], [251, 186]], 0.36, M.slab);                         // walk from the forecourt down the lawn
+  slab(c, [[257, 156], [436, 156], [436, 160], [257, 160]], 0.36, M.slab);
+  [[320, 163], [360, 163], [400, 163]].forEach(([x, y]) => { box(c, x - 2.5, y - .6, x + 2.5, y + .6, 0.3, M.wood, 1.5); box(c, x - 2.5, y + .4, x + 2.5, y + .6, 1.3, M.wood, 1.8); });
+  [[228, 160], [246, 160], [228, 178], [246, 178]].forEach(([x, y]) => box(c, x - .3, y - .3, x + .3, y + .3, 9, M.wood, 0.3));
+  box(c, 226, 158, 248, 180, 0.5, M.wood, 9.3); for (let x = 227; x < 248; x += 2) box(c, x - .15, 158, x + .15, 180, 0.4, M.wood, 9.8);   // pergola
+  sofa(c, 230, 166, 244, 168.5, 0.3);
+  box(c, 262, 164, 296, 168, 0.9, M.flowers, 0.3, false); box(c, 280, 162, 300, 165, 0.9, M.flowers, 0.3, false);
+  trees(c, [[228, 156, 0.4, 0], [300, 154.5, 0.42, 0], [340, 154.5, 0.42, 0], [380, 154.5, 0.42, 0], [420, 154.5, 0.4, 0], [432, 170, 0.4, 0], [296, 180, 0.38, 0]], 27);
+  // service yard (east): standby generator, chillers; the walk from the family bays to the apartment door
+  slab(c, [[427, 178], [439, 178], [439, 244], [427, 244]], 0.34, M.concrete);
+  box(c, 428.5, 180, 437.5, 193, 7, M.steelDark); for (let i = 0; i < 2; i++) box(c, 428.5, 196 + i * 11, 437.5, 204 + i * 11, 6, M.whitePaint);
+  person(c, 254, 170, 0.3, M.kurta3); person(c, 352, 165, 0.3); person(c, 288, 212, 0.3, M.kurta2); person(c, 415, 252, 0.34, M.kurta);
+  tag(c, { x1: 220, y1: 151.5, x2: 440, y2: 280.5 }, CAMPUS_CARD);
+  label(c, 'Lawn', 340, 164, 3, '', 2);
+  label(c, 'Executive + VIP parking', 330, 271, 6, '', 2);
+  label(c, 'Drop-off · flags · fountain', 254, 213, 8, '', 2);
+}
+
+// ---- the head office + family apartment building (v43: exported so Ultra Extended Land can stand it, turned, on the front piece) ----
+export function hqBuilding(c) {
+  const X = XM();
   const bd = new THREE.Group(); bd.name = 'hqBuilding'; c.add(bd);
   const cut = (o) => { o.userData.cut = true; return o; }, up = (o) => { o.userData.upper = true; return o; }, up2 = (o) => { o.userData.upper = true; o.userData.upper2 = true; return o; };
   box(bd, B.x1 - 2, B.y1 - 2, B.x2 + 2, B.y2 + 2, 0.9, M.stone, 0);
@@ -169,25 +197,7 @@ function campus(parent) {
   hqGround(bd); hqFirst(bd); hqSecond(bd);
   tag(bd, B, HQ_CARD);
   label(bd, 'Head office + family apartment', 363, 211, H + 12, 'major', 1).userData.noCut = true;
-  // ---- south: reflecting pool, deck, the lawn (v30: half as deep), walks, pergola, benches, trees ----
-  slab(c, [[310, 168], [416, 168], [416, 176], [310, 176]], 0.5, M.stoneDark); slab(c, [[311, 169], [415, 169], [415, 175], [311, 175]], 0.55, X.pool);
-  slab(c, [[304, 176], [422, 176], [422, 178], [304, 178]], 0.6, X.deck);
-  slab(c, [[251, 156], [257, 156], [257, 186], [251, 186]], 0.36, M.slab);                         // walk from the forecourt down the lawn
-  slab(c, [[257, 156], [436, 156], [436, 160], [257, 160]], 0.36, M.slab);
-  [[320, 163], [360, 163], [400, 163]].forEach(([x, y]) => { box(c, x - 2.5, y - .6, x + 2.5, y + .6, 0.3, M.wood, 1.5); box(c, x - 2.5, y + .4, x + 2.5, y + .6, 1.3, M.wood, 1.8); });
-  [[228, 160], [246, 160], [228, 178], [246, 178]].forEach(([x, y]) => box(c, x - .3, y - .3, x + .3, y + .3, 9, M.wood, 0.3));
-  box(c, 226, 158, 248, 180, 0.5, M.wood, 9.3); for (let x = 227; x < 248; x += 2) box(c, x - .15, 158, x + .15, 180, 0.4, M.wood, 9.8);   // pergola
-  sofa(c, 230, 166, 244, 168.5, 0.3);
-  box(c, 262, 164, 296, 168, 0.9, M.flowers, 0.3, false); box(c, 280, 162, 300, 165, 0.9, M.flowers, 0.3, false);
-  trees(c, [[228, 156, 0.4, 0], [300, 154.5, 0.42, 0], [340, 154.5, 0.42, 0], [380, 154.5, 0.42, 0], [420, 154.5, 0.4, 0], [432, 170, 0.4, 0], [296, 180, 0.38, 0]], 27);
-  // service yard (east): standby generator, chillers; the walk from the family bays to the apartment door
-  slab(c, [[427, 178], [439, 178], [439, 244], [427, 244]], 0.34, M.concrete);
-  box(c, 428.5, 180, 437.5, 193, 7, M.steelDark); for (let i = 0; i < 2; i++) box(c, 428.5, 196 + i * 11, 437.5, 204 + i * 11, 6, M.whitePaint);
-  person(c, 254, 170, 0.3, M.kurta3); person(c, 352, 165, 0.3); person(c, 288, 212, 0.3, M.kurta2); person(c, 415, 252, 0.34, M.kurta);
-  tag(c, { x1: 220, y1: 151.5, x2: 440, y2: 280.5 }, CAMPUS_CARD);
-  label(c, 'Lawn', 340, 164, 3, '', 2);
-  label(c, 'Executive + VIP parking', 330, 271, 6, '', 2);
-  label(c, 'Drop-off · flags · fountain', 254, 213, 8, '', 2);
+  return bd;
 }
 
 // ground floor: the whole head office
@@ -303,6 +313,45 @@ function flourFront(parent) {
   label(f, 'Flour mill front · lay-by + bike shed', 330, 141, 12, '', 2);
 }
 
+// ---------- v44 (Saad): the paddy godown moves into the compound, onto the drying yard (all the drying goes to the floor behind) ----------
+// One godown for both Extended and Super Extended Land, ≈116 × 196 ft inside the yard's rounded rectangle, so the one-way loop round it
+// (and the paddy store's doors) stay as they are. Doors: four on the west face, staggered with the paddy store's, onto the shared lane;
+// one at each end onto the loop; two on the east face onto the apron by the main road. Bags go to the saila by a short belt into the
+// paddy store's intake (→ its belt to the saila).
+const GD = { x1: 68, y1: 192, x2: 184, y2: 388 };
+function frontGodown(parent) {
+  paddyGodownFront(parent, { GD, apron: roundRectPts(SITE.dryingYard, YARD_R), eastDoors: [250, 330], card: FRONT_GODOWN_CARD,
+    trucks: [[56.5, 325, Math.PI], [189.5, 290, 0]] });
+}
+// v45: the same godown, placed by its box G (116 × 196 ft): Extended + Super Extended (x 68–184) and Ultra Extended Land (x 88–204, no east doors)
+export function paddyGodownFront(parent, o) {
+  const G = o.GD, x0 = G.x1, xm = (G.x1 + G.x2) / 2, wd = [225, 275, 325, 371], ed = o.eastDoors || [];
+  const g = new THREE.Group(); g.name = 'paddyGodownFront'; parent.add(g);
+  slab(g, o.apron, 0.3, M.concrete);                                                               // the old yard's concrete is its apron
+  gableShed(g, G, { eave: 24, rise: 9, wall: M.cladWhite, roof: M.roofWhite, trim: M.trimRed, cut: true, frames: 20, axis: 'y' });
+  wd.forEach(y => shutter(g, G.x1, y, 'W', 14, 16, true, true));
+  shutter(g, xm, G.y2, 'N', 14, 16, true, true); shutter(g, xm, G.y1, 'S', 14, 16, true, true);
+  ed.forEach(y => shutter(g, G.x2, y, 'E', 14, 16, true, true));
+  // bag stacks on pallets: two lines each side of a central forklift aisle, cross aisles in front of the doors
+  const stack = (x1, y1, x2, y2, h) => { box(g, x1, y1, x2, y2, 0.5, M.pallet, 0.3); box(g, x1 + .2, y1 + .2, x2 - .2, y2 - .2, h, M.bags, 0.8); };
+  const hs = [13, 14.5, 12, 14, 15, 13, 14.5, 12.5];
+  const free = (y1, y2, doors) => doors.every(d => y2 < d - 9 || y1 > d + 9);
+  let k = 0;
+  for (let y = 196; y + 20 <= 386; y += 24) {
+    [[2.5, 21.5], [24.5, 43.5]].forEach(([a, b]) => { if (y > 230 && free(y, y + 20, wd)) stack(x0 + a, y, x0 + b, y + 20, hs[k++ % 8]); });
+    [[72.5, 91.5], [94.5, 113.5]].forEach(([a, b]) => { if (free(y, y + 20, ed)) stack(x0 + a, y, x0 + b, y + 20, hs[k++ % 8]); });
+  }
+  // bag-tipping hopper in the south-west corner → enclosed belt up through the west wall, over the lane at ≈18 ft, into the paddy store's intake
+  const hx = x0 + 14;
+  box(g, hx - 6, 196, hx + 6, 205, 3.5, M.steelGreen, 0.3); hopper(g, hx, 200.5, 3.8, 10, 7, 2, 2, 0.01, M.steelDark);
+  strut(g, [hx, 200, 4], [x0 - 1, 194, 18], 2, M.steelGreen); strut(g, [x0 - 1, 194, 18], [44, 184, 18], 2, M.steelGreen); strut(g, [44, 184, 18], [38.5, 177, 12], 1.6, M.steelGreen);
+  person(g, xm, 300, 0.3); person(g, xm + 24, 240, 0.3, M.kurta2); person(g, x0 + 32, 360, 0.3, M.kurta3);
+  (o.trucks || []).forEach(([x, y, a]) => truck(g, x, y, a, true));
+  tag(g, G, o.card);
+  label(g, 'Paddy godown · ≈2,800 t (where the drying yard was)', xm, 290, 36, 'major', 1);
+  label(g, 'Belt into the paddy store’s intake → saila', (x0 + 44) / 2, 189, 21, '', 2);
+}
+
 // ---------- mill front: lawn (north half) + mosque + drivers' rest area (south half) ----------
 function frontLawn(parent) {
   const X = XM();
@@ -330,7 +379,7 @@ function frontLawn(parent) {
   footpath(s, { x1: 190, y1: 411, x2: 195, y2: 513 }, ['E'], FOOTPATH_CARD);
 }
 
-function mosque(parent) {
+export function mosque(parent) {
   const X = XM(), m = new THREE.Group(); m.name = 'mosque'; parent.add(m);
   m.position.x = -5.2;                                                                              // v37: moved 5.2 ft west for the footpath (coordinates below are the v30 ones)
   box(m, 152, 415, 193, 453, 0.5, X.marble, 0.5);                                                 // plinth: hall, verandah, courtyard (sahn)
@@ -363,7 +412,7 @@ function mosque(parent) {
   label(m, 'Mosque', 166, 434, 32, 'major', 1);
 }
 
-function restArea(parent) {
+export function restArea(parent) {
   const X = XM(), r = new THREE.Group(); r.name = 'restArea'; parent.add(r);
   const z = 0.56;
   // open-sided shed: charpais, benches, ceiling fans, water cooler
@@ -386,6 +435,15 @@ function restArea(parent) {
 
 // ---------- cards ----------
 const NOTE = 'Planning estimate at Dec 2026 prices (±40 % until quotations).';
+const FRONT_GODOWN_CARD = {
+  name: 'Paddy godown · ≈2,800 t (where the drying yard was) · Extended + Super Extended Land', status: 'new', size: '116 × 196 ft · 24 ft eaves · clear span', area: '≈22,700 sq ft', round: 44,
+  notes: 'v44 (Saad): “move the paddy godown (2000t or 2900t, now it will be just one) to the drying yard area, and move the entire drying function where the drying floor is … this keeps the front of the compound clean”. One godown for both land modes, on the drying yard beside the paddy store, inside the yard’s rounded outline so the one-way loop round it stays: in at the top from the main road, down the lane between the two stores, east along the bottom. A white PEB shed with red trim, ridge north–south. Doors: four roller shutters on the west face onto the lane, set between the paddy store’s doors so two trucks never stand face to face; one at each end onto the loop; two on the east face onto the apron by the main road. Inside: two lines of stacks each side of a forklift aisle, cross aisles at the doors. A bag-tipping hopper in the south-west corner feeds an enclosed belt that climbs through the west wall, crosses the lane at ≈18 ft and drops into the paddy store’s intake, which has the belt to the saila. Paddy dried on the floor behind is bagged there and trucked up the main road to it (≈350–450 ft).',
+  storage: {
+    capacity: '≈ 2,600–2,900 t of bags',
+    rows: [['Capacity', '≈ 2,600–2,900 t of bagged paddy (with the paddy store’s ≈ 900 t, ≈ 3,500–3,800 t on site)'], ['Bags', '≈ 65,000–72,000 × 40 kg bags'], ['Floor use', '≈ 22,700 sq ft · ≈ 0.115–0.128 t per sq ft (wider aisles for the 8 doors)'], ['Compared with before', 'Extended Land had ≈ 2,000 t at the back, Super Extended ≈ 2,900 t']],
+  },
+  finance: { rows: [['Build cost', 'Rs 5.05–7.4 cr'], ['— ≈22,700 sq ft PEB @ Rs 2,200–3,200 (frame, cladding, plinth, floor over the old yard, 8 shutters)', 'Rs 5.0–7.3 cr'], ['— bag-tipping hopper + belt into the paddy store’s intake', 'Rs 0.04–0.08 cr'], ['Lost', 'the drying yard (≈27,930 sq ft) — its drying moves to the floor behind']], note: NOTE },
+};
 const HQ_CARD = {
   name: 'Head office + family apartment · Extended Land', status: 'new', size: '126 × 66 ft · G+2 · 14 ft floors', area: '≈24,200 sq ft built (office ≈8,300 · apartment ≈15,900)', round: ROUND,
   notes: 'v30: one building, two uses. Ground floor: the whole head office. 1st + 2nd floors: one two-floor family apartment with its own door, lift and stair. To fit the office on one floor the building is 22 ft longer than in v29, out towards the forecourt; the island with the fountain is shorter (36 ft instead of 60). Ground (offices): glass lobby with reception and a media wall; brand gallery (display room) with the rice and flour brands, packs, sample jars and a scale model of the compound; dealers’ lounge with a coffee bar; prayer room; meeting room (10); boardroom (≈18, video wall); CEO office with a PA room and private washroom; two directors’ offices; accounts + sales + cashier; pantry, washrooms, server + CCTV room. The residents’ lobby (lift + stair) has its own door on the north side, opposite the family’s parking bays, and is locked off from the office. 1st floor (family + guests): foyer, formal drawing room, dining for 12, family lounge, show kitchen with an island and a breakfast table, back kitchen, pantry + laundry, maid’s room, games room (table tennis, pool table, foosball, gaming corner, arcade), parents’ suite and a guest suite. 2nd floor (private): master suite (bedroom with a sitting corner, bath, walk-in wardrobe), three bedrooms with their own baths, kids’ play room, gym + steam room, home cinema (≈12 seats), study, upper lounge; a terrace along the south. Roof: terrace with a BBQ counter, outdoor dining, pergola, jacuzzi, loungers and planters (west), solar (east). The family’s own stair also rises inside the glass lantern over the entrance, from the 1st floor to the roof terrace. 6 bedrooms in all. Cut-away: once = 2nd floor, twice = 1st floor, three times = ground floor.',
