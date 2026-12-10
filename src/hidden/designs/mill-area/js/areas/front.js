@@ -13,7 +13,7 @@ let _sf = null;
 const SHOPFRONT = () => { if (!_sf) { _sf = M.shutter.clone(); _sf.map = M.shutter.map.clone(); _sf.map.repeat.set(2.6, 6); _sf.map.needsUpdate = true; } return _sf; };
 
 export function build(scene) {
-  const g0 = new THREE.Group(); g0.name = 'front'; scene.add(g0);
+  const g0 = new THREE.Group(); g0.name = 'front'; g0.userData.ultraOff = true; scene.add(g0);   // v43: Ultra Extended Land has its own front
   // v25: the front zone has 6 states (0 = original hybrid, 1–3 = full variations, 4–5 = the hybrid with the pump replaced).
   // userData.fronts lists the states each part shows in: the old mill + the pump only in 0; the rest of the hybrid
   // (shop row, mill front, stores A + B, staff flats, trolley strip) in 0, 4 and 5.

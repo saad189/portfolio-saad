@@ -45,10 +45,22 @@ export function build(scene) {
   cutLabel(b, 'Boiler shell', 15, 31, 14); cutLabel(b, 'Multicyclone', 38.75, 34.5, 22);
   mergeByMaterial(b);
 
-  // ---------- v23: rice mill hall = milling hall + finished goods in ONE building (owner's call) ----------
+  // ---------- v43: everything below moves in Ultra Extended Land (the hall, lanes, open yard, office) → one wrapper it can hide ----------
+  const mv = new THREE.Group(); mv.name = 'riceMovable'; mv.userData.ultraOff = true; g.add(mv);
+  millHall(mv, 0);
+  riceLanes(mv, R);
+  // ---------- rice mill operations office (v7, offices.js) ----------
+  offices.buildOps(mv);
+  return g;
+}
+
+// ---------- v23: rice mill hall = milling hall + finished goods in ONE building (owner's call) ----------
   // Ridge east–west, against the south wall with a one-truck back lane behind it; milling in the west part, packing + finished
   // goods in the east part, docks on the east wall. The middle of the zone becomes an open yard up to the saila plant.
-  const h = new THREE.Group(); h.name = 'millHall'; g.add(h);
+  // v43: dx moves the whole hall east (Ultra Extended Land: +14 ft, clear of the rice spine); the belts still end at the saila + boiler
+export function millHall(parent, dx = 0, info = null) {
+  const R = SITE.rice, w = new THREE.Group(); w.position.x = dx; parent.add(w);
+  const h = new THREE.Group(); h.name = 'millHall'; w.add(h);
   const MH = R.millHall;
   gableShed(h, MH, { eave: 30, rise: 7, wall: M.cladGrey, roof: M.roof, trim: M.trimGreen, cut: true, frames: 24 });
   const hh = boxR(h, { x1: 59.5, y1: 98, x2: 69.5, y2: 109 }, 46, M.cladGreen); hh.userData.cut = true;       // elevator head house over the intake
@@ -68,18 +80,24 @@ export function build(scene) {
   [[144, 152], [155, 163], [166, 174]].forEach(([x1, x2], i) => [[18.5, 24], [36, 44], [56, 64], [76, 84], [96, 107]].forEach(([y1, y2], j) => stack(x1, y1, x2, y2, [10.8, 9, 7.2, 10.8, 5.4, 9][(i + j) % 6])));
   person(h, 136, 46); person(h, 160, 50);
   // paddy from the saila tempering bins: enclosed belt gallery ≈28 ft up across the yard, one trestle
-  strut(h, [46.5, 157, 27.7], [59.5, 106, 27.2], 3, M.steelGreen);
-  [[52, 131.5], [54.4, 131.5]].forEach(([x, y]) => box(h, x - .4, y - .4, x + .4, y + .4, 26, M.steelGreen, 0.2));
-  strut(h, [52, 131.5, 2], [54.4, 131.5, 24], 0.3, M.steel); strut(h, [54.4, 131.5, 2], [52, 131.5, 24], 0.3, M.steel);
-  // husk: walled bay in the south-west corner, overhead belt across the west lane to the boiler
-  strut(h, [58.5, 44, 18], [33.5, 44, 13], 2, M.steelGreen);
-  tag(h, MH, { name: 'Rice mill hall (milling + finished goods, one building)', status: 'relocated', size: '120 × 94 ft · eaves 30 ft · ridge east–west', area: '≈11,280 sq ft (milling ≈6,580 + packing and finished goods ≈4,700)',
+  strut(h, [46.5 - dx, 157, 27.7], [59.5, 106, 27.2], 3, M.steelGreen);
+  if (!dx) {
+    [[52, 131.5], [54.4, 131.5]].forEach(([x, y]) => box(h, x - .4, y - .4, x + .4, y + .4, 26, M.steelGreen, 0.2));
+    strut(h, [52, 131.5, 2], [54.4, 131.5, 24], 0.3, M.steel); strut(h, [54.4, 131.5, 2], [52, 131.5, 24], 0.3, M.steel);
+  }
+  // husk: walled bay in the south-west corner, overhead belt across the west lane to the boiler (v43: over the rice spine at 18 ft)
+  strut(h, [58.5, 44, 18], [33.5 - dx, 44, dx ? 17 : 13], 2, M.steelGreen);
+  tag(h, MH, info || { name: 'Rice mill hall (milling + finished goods, one building)', status: 'relocated', size: '120 × 94 ft · eaves 30 ft · ridge east–west', area: '≈11,280 sq ft (milling ≈6,580 + packing and finished goods ≈4,700)',
     notes: 'v23, after the owner’s review: the milling hall and the finished-goods godown are now one building, turned east–west and set against the south wall with only a ≈15 ft one-way truck lane behind it. That frees the middle of the rice zone as an open yard right up to the saila plant’s east face. Paddy comes from the saila tempering bins along an overhead belt gallery (≈28 ft up, one trestle) into the intake elevator at the north-west corner. The milling line runs in three rows: north row west → east (destoner, pre-cleaner, huskers, husk aspirator, paddy separator), middle row back east → west (whiteners, polishers, grader), south row (colour sorters) to the product bins, then through an opening in the dust partition to the packing line and the finished-goods stacks in the east part. Four docks on the east wall load trucks side-on from the ≈17.5 ft apron (one-way southbound into the back lane); shutters on the north wall open onto the yard for tractors, small trucks and maintenance. Husk drops into a walled husk bay in the south-west corner and goes by an overhead belt across the west lane to the boiler; the MCC room sits beside it. ≈11,280 sq ft, about 5 % more than the two halls it replaces (6,500 + 4,200 sq ft), and one roof instead of two. Machine positions are indicative until the real machine list is in. Turn on Cut-away to see inside.', round: 23 });
   label(h, 'Rice mill hall · milling + finished goods', 118, 63, 44, 'major', 1);
-  label(h, 'Belt gallery from the tempering bins', 53, 131.5, 31, '', 2); label(h, 'Husk belt to boiler', 45, 44, 20, '', 2);
+  label(h, 'Belt gallery from the tempering bins', 53 - dx / 2, 131.5, 31, '', 2); label(h, 'Husk belt to boiler', 45 - dx / 2, 44, 20, '', 2);
   cutLabel(h, 'Packing line', 134, 42, 12); cutLabel(h, 'Finished goods · bag stacks', 159, 60, 14);
   mergeByMaterial(h);
+  return h;
+}
 
+function riceLanes(g, R) {
+  const MH = R.millHall;
   // ---------- v23: one-way truck loop round the rice mill hall + open yard ----------
   // weighbridge (end of the main road) → back lane west → west lane north → open yard → strip in front of the rice office east →
   // main road. Dispatch trucks enter the east apron from that strip, load at the docks and leave south into the back lane.
@@ -105,11 +123,6 @@ export function build(scene) {
   [[0x1f2a44, 146], [0xffffff, 164]].forEach(([c, y]) => car(ln, 179, y, Math.PI / 2, c));
   [[169.6, 128], [169.6, 132.5], [169.6, 140]].forEach(([x, y]) => cyl(ln, x, y, 0.35, 3, M.yellow, 0.36, 10));
   label(ln, 'Office parking · 3', 179, 155, 3, 'road', 2);
-
-  // ---------- rice mill operations office (v7, offices.js) ----------
-  offices.buildOps(g);
-
-  return g;
 }
 
 // v23: indicative parboiled-rice milling line in the west part of the rice mill hall, in three rows (north row west → east,

@@ -39,7 +39,7 @@ export function build(scene) {
   // v38: three layers — shared (rice + flour mill process, both land modes), Current Land truck routes (old weighbridge at the end of
   // the main road), Extended Land truck routes + the land behind (weighbridge 2 at the back gate, godown, drying floor, silos)
   const cur = new THREE.Group(); cur.name = 'flowCurrent'; cur.userData.backOff = true; g.add(cur);
-  const ext = new THREE.Group(); ext.name = 'flowExtended'; ext.userData.back = true; g.add(ext);
+  const ext = new THREE.Group(); ext.name = 'flowExtended'; ext.userData.back = true; ext.userData.ultraOff = true; g.add(ext);
   // v20: the weighbridge is at the south end of the main road. Every truck crosses it southbound, then loops back one-way:
   // west along the back lane behind finished goods, north up the west lane, east along the east–west lane, north on the main road.
   // v23: the loop now goes round the one rice mill hall: back lane → west lane (by the boiler) → open yard → strip in front of the office
@@ -53,12 +53,9 @@ export function build(scene) {
   add(g, arc([38.5, 91.5], [22, 106], 50, 61, 76), COL.paddy, 0.8, 3);    // intake -> top bin
   add(g, arc([24, 118], [22, 138], 44, 62, 68), COL.paddy, 0.8, 3);       // tower -> dryer
   add(g, arc([22, 145], [14, 157], 61, 38, 64), COL.paddy, 0.8, 3);       // dryer -> tempering bins
-  add(g, line3([[39, 157, 30], [46.5, 157, 30], [59.5, 106, 29.5], [62, 104, 27]]), COL.paddy, 0.8, 4);   // bins -> belt gallery -> rice mill hall (v23)
-  add(g, polyCurve([[66, 102], [122, 99], [122, 79], [66, 79], [64, 70], [96, 58], [111, 50]], 14), COL.rice, 0.8, 9);   // through the milling line (3 rows)
-  add(g, arc([118, 44], [136, 42], 14, 9, 20), COL.rice, 0.8, 2);         // product bins -> packing
-  add(g, arc([160, 60], [186.8, 62], 12, 9, 20), COL.rice, 0.8, 3);      // finished goods -> dock -> truck
-  add(g, arc([104.5, 101], [68, 40], 27, 14, 32), COL.husk, 0.7, 4);      // aspirator -> husk bay
-  add(g, arc([60, 44], [24, 44], 16, 12, 22), COL.husk, 0.7, 3);          // husk bay -> boiler (overhead belt)
+  // v43: the hall-related paths sit at the plan's hall; Ultra Extended Land has its own copy with the hall 10.6 ft east
+  const hallP = new THREE.Group(); hallP.name = 'flowHall'; hallP.userData.ultraOff = true; g.add(hallP);
+  hallFlow(hallP, 0);
   add(g, polyCurve([[20, 46], [20, 100]], 15.5), COL.steam, 0.7, 5);      // steam main -> saila
   // flour mill (one building): bagged wheat unloaded on the north apron -> intake pit -> elevator -> cleaning floor;
   // flour by pneumatic line to the packing hall -> dispatch from the west strip -> weighbridge (end of the main road) -> loop back -> gate
@@ -77,11 +74,15 @@ export function build(scene) {
   const BACKIN = [[480, -56], [446, -56], [430, -62]];                                                     // in at the back gate (village street)
   // paddy from the village side: back gate → weighbridge 2 → link → main road south → tipped on the drying floor
   add(ext, polyCurve([...BACKIN, ...WEST, [214, -72], [213, -140], [205, -146], [172, -146]], 2.2), COL.paddy, 1.1, 16, 0.09);
-  add(ext, arc([158, -170], [107, -148], 1.2, 3, 14), COL.paddy, 0.8, 3);                                  // dried paddy bagged into the godown (east shutter)
-  // godown → hopper by the north door → elevator → belt gallery at 25 ft over the back lane + west lane → saila intake elevator
-  add(ext, line3([[58, -30, 1.5], [52, -20, 1.5], [46, -14, 2], [46, -14, 29], [46.5, -8, 26.5], [46.5, 84, 26.5], [41, 90, 22], [38.5, 91.5, 20]]), COL.paddy, 0.8, 9, 0.07);
-  // paddy from the front gate: down the main road, round through the flour yard, over weighbridge 2, back north to the drying loop + paddy store
-  add(ext, polyCurve([[207.5, 610], [213, 580], [213, 2], ...SOUTH(213).slice(1), ...WEST, ...NORTH, [201.5, 390], [190, 402], [51, 402], [51, 300], [44, 300]], 2.2), COL.paddy, 1.1, 34, 0.09);
+  add(ext, arc([172, -146], [120, -120], 1.2, 1, 10), COL.paddy, 0.8, 3);                                  // spread on the drying floor (v44: all the drying)
+  // v44: dried paddy → tipping pit on the floor's north edge → elevator → belt gallery at 25 ft over the back lane + west lane → saila intake elevator
+  add(ext, line3([[60, -60, 1.5], [46, -33, 1.5], [46, -14, 2], [46, -14, 29], [46.5, -8, 26.5], [46.5, 84, 26.5], [41, 90, 22], [38.5, 91.5, 20]]), COL.paddy, 0.8, 9, 0.07);
+  // v44: paddy from the front gate: down the main road, round through the flour yard, over weighbridge 2, south onto the drying floor
+  add(ext, polyCurve([[207.5, 610], [213, 580], [213, 2], ...SOUTH(213).slice(1), ...WEST, [214, -72], [213, -150], [205, -160], [176, -160]], 2.2), COL.paddy, 1.1, 34, 0.09);
+  // v44: dried, bagged paddy: drying floor → main road north → the drying loop → the godown where the yard was (west doors) → belt into the store's intake → saila
+  add(ext, polyCurve([[150, -60], [190, -40], [201.5, -20], [201.5, 395], [190, 402], [56, 402], [56, 330]], 3.0), COL.paddy, 1.1, 22, 0.09);
+  add(ext, arc([58, 325], [80, 325], 1.5, 2, 9), COL.paddy, 0.8, 2);
+  add(ext, line3([[82, 200, 4], [67, 194, 19.5], [44, 184, 19.5], [38.5, 177, 13], [37, 172, 14]]), COL.paddy, 0.8, 4, 0.07);
   // rice out: east dock → back lane → main road south → flour yard → weighbridge 2 → main road north → front gate
   add(ext, polyCurve([[186.8, 62], [186.8, 22], [196, 10], [213, 2], ...SOUTH(213).slice(1), ...WEST, ...NORTH, [201.5, 560], [203, 590], [205, 612]], 3.0), COL.rice, 1.1, 30, 0.09);
   // wheat in: back gate → weighbridge 2 → link → main road south → flour yard → tipped at the intake pit → out at the back gate
@@ -92,8 +93,58 @@ export function build(scene) {
   add(ext, line3([[430, -121, 65], [410, 29, 57], [398, 42, 60], [376, 50, 60]]), COL.wheat, 0.8, 8, 0.07);
   // flour out: west strip → main road south → flour yard → weighbridge 2 → main road north → front gate
   add(ext, polyCurve([[239, 32], [229.5, 40], [229.5, 102], [218, 104], [213, 96], ...SOUTH(213).slice(1), ...WEST, ...NORTH, [201.5, 560], [203, 590], [205, 612]], 4.6), COL.flour, 1.1, 30, 0.09);
+  const ul = new THREE.Group(); ul.name = 'flowUltra'; ul.userData.ultraOnly = true; g.add(ul);   // v43
+  ultraFlow(ul);
   g.visible = false;
   return g;
+}
+
+// the rice mill hall's process paths, with the hall dx ft east of the plan (v43: Ultra Extended Land, dx 10.6)
+function hallFlow(grp, dx) {
+  add(grp, line3([[39, 157, 30], [46.5, 157, 30], [59.5 + dx, 106, 29.5], [62 + dx, 104, 27]]), COL.paddy, 0.8, 4);   // bins -> belt gallery -> rice mill hall (v23)
+  const h = new THREE.Group(); h.position.x = dx; grp.add(h);
+  add(h, polyCurve([[66, 102], [122, 99], [122, 79], [66, 79], [64, 70], [96, 58], [111, 50]], 14), COL.rice, 0.8, 9);   // through the milling line (3 rows)
+  add(h, arc([118, 44], [136, 42], 14, 9, 20), COL.rice, 0.8, 2);         // product bins -> packing
+  add(h, arc([160, 60], [186.8, 62], 12, 9, 20), COL.rice, 0.8, 3);      // finished goods -> dock -> truck
+  add(h, arc([104.5, 101], [68, 40], 27, 14, 32), COL.husk, 0.7, 4);      // aspirator -> husk bay
+  add(grp, arc([60 + dx, 44], [24, 44], 16, 12, 22), COL.husk, 0.7, 3);   // husk bay -> boiler (overhead belt)
+}
+
+// v43: Ultra Extended Land — three gates. Rice: west gate → waiting lanes → in-scale → spine → rice hub loop (v45: all the drying; godown at the front); rice trucks
+// load at the hall's east + north docks and leave by the spine + out-scale. Flour: east gate → flour road → in-scale → intake lane (pit)
+// → aisle → north apron (despatch docks) → flour road → out-scale.
+function ultraFlow(ul) {
+  hallFlow(ul, 10.6);
+  const IN = [[62, 600], [64, 548], [78.3, 532], [78.3, 418], [70, 410], [62.6, 398]];                       // gate → waiting lane → in-scale → spine
+  const OUT = [[50.6, 420], [50.6, 495], [52, 548], [54, 600]];                                              // out-scale → gate
+  // v53: the hub's loop ends at y −278 in Super Ultra (land to −608) and at y −202 in Ultra (Extended Land's land behind)
+  [['superOnly', -278], ['extOnly', -202]].forEach(([flag, yS]) => {
+    const h = new THREE.Group(); h.name = 'flowUltraHub_' + flag; h.userData[flag] = true; ul.add(h);
+    const HUB = [[62.6, 2], [70, -8], [190, -8], [200.6, -24], [200.6, yS + 1], [188, yS], [24, yS], [12, yS + 8], [12, -24], [24, -8], [44, -6], [50.6, 4]];
+    // v45: paddy in → down the spine to the hub, tipped on the drying floor (all the drying), round the loop and out
+    add(h, polyCurve([...IN, [62.6, 10], ...HUB, [50.6, 400], ...OUT], 3.0), COL.paddy, 1.1, 40, 0.09);
+    // v51: tractor-trolleys from the villages: houses + farms gate → houses street → round the roundabout (clockwise) → main road → hub gate
+    add(h, polyCurve([[470, -346], [440, -342], [262, -342], [250, -356], [226, -381], [203, -358], [214, -338], [220, -322], [220, yS - 14], [212, yS - 2], [196, yS - 2], [150, yS - 2]], 2.6), COL.paddy, 1.0, 16, 0.09);
+    add(h, arc([140, yS - 1], [140, yS + 23], 1.5, 1, 8), COL.paddy, 0.8, 2);
+    // bagged dry paddy: round the loop → spine north → the godown's west doors → hopper → belt over the spine → paddy store
+    add(h, polyCurve([[100, yS + 38], [100, yS], [24, yS], [12, yS + 8], [12, -24], [24, -8], [44, -6], [50.6, 4], [50.6, 300], [62, 312], [79, 320]], 3.4), COL.paddy, 1.0, 18, 0.09);
+  });
+  add(ul, arc([182, -150], [160, -150], 1.5, 1, 8), COL.paddy, 0.8, 2);                                     // tipped from the east lane
+  add(ul, arc([12, -170], [34, -170], 1.5, 1, 8), COL.paddy, 0.8, 2);                                       // and from the west lane
+  add(ul, line3([[90, -60, 1.5], [40, -33, 1.5], [28, -29.5, 1.5], [26, -29.5, 2], [26, -29.5, 31], [44.3, -10, 27], [44.3, 84, 27], [41, 90, 22], [38.5, 91.5, 20]]), COL.paddy, 0.8, 9, 0.07);   // floor → tipping pit → belt → saila
+  add(ul, arc([80, 325], [100, 325], 1.5, 1, 9), COL.paddy, 0.8, 2);
+  add(ul, line3([[104, 206, 1], [102, 200.5, 4], [87, 194, 18], [44, 184, 18], [38.5, 177, 12]]), COL.paddy, 0.8, 5, 0.07);
+  // rice out: empty truck in → spine → hub north lane → east lane (east docks) → truck strip (north docks) → spine → out
+  add(ul, polyCurve([...IN, [62.6, 10], [70, -6], [190, -6], [200.6, 4], [200.6, 108], [196, 122], [80, 122], [60, 128], [50.6, 140], [50.6, 420], ...OUT.slice(1)], 3.8), COL.rice, 1.1, 34, 0.09);
+  // wheat in: east gate → in-scale → intake lane (pit) → aisle → apron → flour road → out-scale → gate
+  const FIN = [[431, 690], [431, 640], [430.8, 300], [430.8, 240], [420, 234], [354, 234]];
+  const FLOOP = [[297, 234], [297, 140], [305, 118], [395, 118], [413, 130], [413.2, 300], [413.2, 640], [413, 690]];
+  add(ul, polyCurve([...FIN, [346, 234], ...FLOOP], 2.2), COL.wheat, 1.1, 30, 0.09);
+  add(ul, line3([[346, 236, 1], [346, 251, 3], [346, 251, 68], [355, 250, 61], [355, 160, 61], [376, 160, 61]]), COL.wheat, 0.8, 8, 0.07);   // pit → elevator → gallery → silos
+  add(ul, line3([[355, 146, 61], [372, 99.5, 59], [380, 80, 60], [376, 50, 60]]), COL.wheat, 0.8, 6, 0.07);                                // silos → bridge → mill
+  // flour out: packing → conveyor to the north docks → apron → flour road → out-scale → gate
+  add(ul, line3([[290, 36, 8], [300, 60, 9], [315, 96, 6], [315, 104, 3]]), COL.flour, 0.8, 4, 0.07);
+  add(ul, polyCurve([...FIN, ...FLOOP.slice(0, 3), [330, 118], [380, 118], ...FLOOP.slice(4)], 4.6), COL.flour, 1.1, 30, 0.09);
 }
 
 const up = new THREE.Vector3(0, 1, 0);

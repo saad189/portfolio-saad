@@ -12,7 +12,7 @@ export const YARD_R = 24;                                                    // 
 export function build(scene) {
   const g = new THREE.Group(); g.name = 'storage'; scene.add(g);
   buildStore(g);
-  buildYard(g);
+  buildYard(g).userData.backOff = true;                                      // v43: Ultra re-lays it; v44: Extended + Super put the paddy godown here (drying moves behind)
   return g;
 }
 
@@ -65,9 +65,11 @@ function buildStore(g) {
   mergeByMaterial(s);
 }
 
-function buildYard(g) {
-  const d = new THREE.Group(); d.name = 'drying'; g.add(d);
-  const y = SITE.dryingYard, R = rng(8);
+// v43: y = the yard's rectangle; the spread paddy, heaps, tractor and bagging point move with its west edge (drawn for x 59)
+export function buildYard(g, y = SITE.dryingYard, info = null) {
+  const d0 = new THREE.Group(); d0.name = 'drying'; g.add(d0);
+  const d = new THREE.Group(); d.position.x = y.x1 - SITE.dryingYard.x1; d0.add(d);
+  const R = rng(8), y0 = y; y = { ...y, x1: y.x1 - d.position.x, x2: y.x2 - d.position.x };
   // v15: corners rounded (R 24 ft) so trucks and tractor-trolleys on the one-way loop can turn without cutting the kerb
   const RY = YARD_R, ring = (r, rad) => { const p = roundRectPts(r, rad); return p.map((a, i) => [a, p[(i + 1) % p.length]]); };
   slab(d, roundRectPts(y, RY), 0.35, M.concrete);
@@ -97,10 +99,11 @@ function buildYard(g) {
   [[y.x1 + 9, y.y1 + 9], [y.x2 - 9, y.y1 + 9], [y.x1 + 9, y.y2 - 9], [y.x2 - 9, y.y2 - 9], [y.x1 + 2.5, (y.y1 + y.y2) / 2], [y.x2 - 2.5, (y.y1 + y.y2) / 2]].forEach(([px, py]) => {
     cyl(d, px, py, 0.35, 28, M.steel, 0, 8); box(d, px - 1.5, py - .5, px + 1.5, py + .5, 1, M.steelDark, 28);
   });
-  tag(d, y, { name: 'Drying yard', status: 'existing', size: '136 × 209 ft (corners rounded, R 24 ft)', area: '≈27,930 sq ft (+≈3,340 sq ft in v18)', notes: 'v39 (Saad): the v37 footpath along the main road is taken out again here, and the yard runs back out to the road. Full-size paved floor inside the one-way loop, with a kerb and grated drains at the edges. v18: the yard now runs east right up to the main road. The loop’s east leg (16 ft) was never used — trucks come in at the top right, go west along the top, south down the shed side and leave east along the bottom — so it is paved into the yard and the two eastern bays are 16 ft longer. The rounded corners (24 ft radius, v15) now sit on the main road, so they double as wide turning mouths into the top of the loop and out of the bottom. Only the kerb and drain separate the yard from main-road traffic; a line of bollards there would stop vehicles cutting across the paddy. Shown mid-day: paddy spread thin in four bays and raked, windrows being pulled up, heaps collected (two under tarps for the night), a tractor-trolley tipping a fresh load from the loop, and a bagging point with a platform scale by the store doors. At ~2 in depth the floor holds roughly 115–135 t of wet paddy per spreading (guess; depends on depth and turning).', round: 39 });
+  tag(d, y, info || { name: 'Drying yard', status: 'existing', size: '136 × 209 ft (corners rounded, R 24 ft)', area: '≈27,930 sq ft (+≈3,340 sq ft in v18)', notes: 'v39 (Saad): the v37 footpath along the main road is taken out again here, and the yard runs back out to the road. Full-size paved floor inside the one-way loop, with a kerb and grated drains at the edges. v18: the yard now runs east right up to the main road. The loop’s east leg (16 ft) was never used — trucks come in at the top right, go west along the top, south down the shed side and leave east along the bottom — so it is paved into the yard and the two eastern bays are 16 ft longer. The rounded corners (24 ft radius, v15) now sit on the main road, so they double as wide turning mouths into the top of the loop and out of the bottom. Only the kerb and drain separate the yard from main-road traffic; a line of bollards there would stop vehicles cutting across the paddy. Shown mid-day: paddy spread thin in four bays and raked, windrows being pulled up, heaps collected (two under tarps for the night), a tractor-trolley tipping a fresh load from the loop, and a bagging point with a platform scale by the store doors. At ~2 in depth the floor holds roughly 115–135 t of wet paddy per spreading (guess; depends on depth and turning).', round: 39 });
   label(d, 'Drying yard', (y.x1 + y.x2) / 2, (y.y1 + y.y2) / 2, 8, 'major', 1);
   label(d, 'Bagging point', 66, 252, 7, '', 2);
   mergeByMaterial(d);
+  return d0;
 }
 
 // ---- v11 option: flatten the gable roof (new steel beams + insulated deck, parapet) and cover it with south-facing panel rows ----
