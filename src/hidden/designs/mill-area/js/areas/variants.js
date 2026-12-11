@@ -18,6 +18,7 @@ const SITE = [[0, 410], [195, 410], [195, ytop(195)], [0, 528]];
 const FACE_ROAD = Math.atan2(N[0], -N[1]);                              // rotation.y for a plane facing the road
 export const VARIANT_CENTERS = SHIFT.map(s => [98 + U[0] * s, 480 + U[1] * s]);
 export const COMPARE = [];
+export const VM = () => mats();                                                              // v55: shared signs + fuel materials (the Ultra highway block)
 export const FRONT_NAMES = ['Original (hybrid)', '1 · Petrol pump', '2 · Restaurant + motel', '3 · Market', '4 · Shops + flats', '5 · Godowns + restaurant', '6 · Trade centre + karahi'];
 
 // ---------- local textures / materials ----------
@@ -27,7 +28,7 @@ function tex(w, h, draw, repeat) {
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / repeat[0], 1 / repeat[1]); }
   return t;
 }
-const textSign = (lines, bg, fg, w = 1024, h = 160, font = 'Georgia, serif') => tex(w, h, (x) => {
+export const textSign = (lines, bg, fg, w = 1024, h = 160, font = 'Georgia, serif') => tex(w, h, (x) => {
   x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
   lines.forEach(([t, size, y]) => { x.font = `bold ${size}px ${font}`; x.fillText(t, w / 2, h * y); });
 });

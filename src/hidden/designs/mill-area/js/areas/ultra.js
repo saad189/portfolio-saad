@@ -16,11 +16,16 @@
 // smart farms south of the houses street). "Ultra Extended Land" = the same three-gate layout on Extended Land's land behind (cut at the
 // red line, y −394): a shorter drying floor (hub south lane at y −214..−190), the rice-side smart farm south of the hub, a green belt
 // south of the houses street, no solar farm. Inside this group: userData.superOnly = Super Ultra only, userData.extOnly = Ultra only.
+// v54 (Saad): the front between the rice gate yard and the flour road is a "highway block" that holds nothing or (v55) one of seven
+// designs made for it (highway.js) (userData.hw lists the block options a part shows in). The main gate, the shops and the mosque go with it.
+// Cars come in by a car gate beside the rice gate (or the flour gate) and use the front drive along the block's back to the main road,
+// the head office (moved south, facing the drive) and the flour road. The silos move behind the flour mill; a belt from the intake
+// pit in the flour yard fills them.
 import * as THREE from 'three';
 import { M, P, box, boxR, slab, slabR, segBox, cyl, label, tag, trees, truck, car, person, tractor, strut, plants, solarArray, rng,
   shutter, railRect, elevator, mergeByMaterial, freeZone, footpath, FOOTPATH_CARD, panel, rectPts, worldBox, roundRectPts } from '../lib.js';
 import { BM, wall, lamp, fenceRun, flatsBlock, houseUnit, guardPost, roundabout, dryingFloor, cornerGarden, slidingGate, smartFarmWest, greenBelt } from './back.js';
-import { hqBuilding, mosque, restArea, paddyGodownFront } from './extended.js';
+import { hqBuilding, paddyGodownFront } from './extended.js';
 import { millHall } from './rice.js';
 import { YARD_R } from './storage.js';
 import * as offices from './offices.js';
@@ -37,29 +42,33 @@ export const UL = {
   hallDX: 10.6,                                              // rice mill hall 10.6 ft east of the plan (x 68.6–188.6)
   laneE: { x1: 188.6, y1: -290, x2: 212.6, y2: 110 },         // east lane: hub loop (south of y −24) + docks lane (north of y 12)
   strip: { x1: 68.6, y1: 110, x2: 212.6, y2: 140 },           // truck strip along the hall's north docks, one-way west
-  yard: { x1: 70, y1: 185, x2: 212, y2: 394 },                // v43 drying yard (was x 59–195); v45: the paddy godown's apron
-  godownF: { x1: 88, y1: 192, x2: 204, y2: 388 },             // v45 (Saad): the paddy godown ≈2,800 t where the drying yard was
+  yard: { x1: 68.6, y1: 185, x2: 212.6, y2: 396.4 },          // v43 drying yard (was x 59–195); v45: the paddy godown's apron; v57: square, out to the walls
+  godownF: { x1: 84.5, y1: 209, x2: 188.5, y2: 372 },          // v45 (Saad): the paddy godown where the drying yard was; v57 (Saad): 104 × 163 ft (≈2,100 t), a 24 ft truck lane on its north, east and south
   hubN: { x1: 0.6, y1: -24, x2: 212.6, y2: 12 },
   hubW: { x1: 0.6, y1: -290, x2: 24, y2: -24 },
   hubS: { x1: 0.6, y1: -290, x2: 212.6, y2: -265 },
   dryFloor: { x1: 28, y1: -265, x2: 186, y2: -25 },           // v45: all the drying (the v43 godown x 28–128 moved to the front)
   div: 213.2,                                                 // 9 ft wall between the rice side and the people's road
-  road: { x1: 214, x2: 238, y1: -358 },                       // main road (people), straight from the highway to the houses street
+  road: { x1: 214, x2: 238, y1: -358, y2: 400 },              // main road (people); v54: from the front drive to the houses street
   linkC: { x1: 238, y1: -358, x2: 440, y2: -334 },            // houses street → houses + farms gate (as Super Extended)
-  riceGate: [44.6, 80.6], mainGate: [214, 238], flourGate: [406, 436],
+  riceGate: [44.6, 80.6], flourGate: [406, 436],
+  carGate: [96.6, 123.4],                                     // v54 (Saad): car gate beside the rice gate (pillar centres; 23.2 ft clear)
+  carLane: { x1: 98, x2: 122 },                               // v54: two-way car lane down the gate yard's east side to the front drive
+  drive: { x1: 98, y1: 400, x2: 403, y2: 424 },               // v54: front drive (cars), car lane → main road → head office → flour road
+  block: { x1: 122.6, x2: 402.4, y1: 430 },                  // v54: highway block (v55: its seven designs in highway.js)
   scaleOut: { x1: 45.1, y1: 425, x2: 55.6, y2: 485 },        // rice out-scale (northbound, west half of the spine)
   scaleIn: { x1: 73, y1: 420, x2: 83.5, y2: 480 },            // rice in-scale (scale lane x 71–86 after the waiting lanes)
   mosqueDX: 18,
   flourRoad: { x1: 404, x2: 439.4, y1: 99 },
   apron: { x1: 239.6, y1: 99, x2: 404, y2: 134 },
-  flourYard: { x1: 239.6, y1: 134, x2: 404, y2: 290 },
-  silos: [[334, 160], [376, 160], [334, 202], [376, 202]],
-  pit: { x1: 338, y1: 224, x2: 354, y2: 240 },
-  bays: { x1: 239.6, y1: 150, x2: 278, y2: 270 },
-  gateHouse: { x1: 380, y1: 250, x2: 402, y2: 288 },
-  fScaleIn: { x1: 425.5, y1: 240, x2: 436, y2: 300 },         // flour road: in-scale on the east (southbound) half
-  fScaleOut: { x1: 408, y1: 240, x2: 418.5, y2: 300 },        // out-scale on the west (northbound) half
-  hq: { x1: 240.4, y1: 290.6, x2: 402.4 },
+  flourYard: { x1: 239.6, y1: 134, x2: 404, y2: 220 },        // v54: shorter (the silos went behind the mill); v56: 16 ft more to the head office
+  silos: [[374, -42], [416, -42], [374, -84], [416, -84]],    // v54: behind the flour mill, in the free land's north-east corner
+  pit: { x1: 338, y1: 158, x2: 354, y2: 174 },                // v54: wheat intake pit on the yard's entry lane
+  bays: { x1: 239.6, y1: 150, x2: 278, y2: 210 },             // v54: 5 bays; v56 (Saad): 4
+  gateHouse: { x1: 380, y1: 186, x2: 402, y2: 216 },          // v56 (Saad): moved south, clear of the head office's tree line
+  fScaleIn: { x1: 425.5, y1: 190, x2: 436, y2: 250 },         // flour road: in-scale on the east (southbound) half (v54: 50 ft south)
+  fScaleOut: { x1: 408, y1: 190, x2: 418.5, y2: 250 },        // out-scale on the west (northbound) half
+  hq: { x1: 240.4, y1: 220.6, x2: 402.4, y2: 400 },           // v54: between the flour yard and the front drive; v56: from y 220.6 (tree line)
   free: { x1: 240, y1: -226, x2: 436, y2: -6 },
   solar: { x1: 4, y1: -604, x2: 210, y2: -296 },
   round: { x: 226, y: -358, R: 32, island: 10, apron: 14 },   // v45 (Saad): the roundabout; v48: centred on this main road, as it sits on the main road in the other lands (the wall opens round it)
@@ -85,6 +94,7 @@ function UM() {
   _um = {
     rice: sign('MASHALLAH RICE MILL', 'RICE GATE  ·  PADDY IN  ·  RICE OUT', '#7a3e10', '#ffffff', '#f2c230'),
     flour: sign('AL-SADIQ FLOUR MILLS', 'FLOUR GATE  ·  WHEAT IN  ·  FLOUR OUT', '#6e1b27', '#ffffff', '#f2c230'),
+    cars: sign('MASHALLAH  ·  AL-SADIQ', 'CAR GATE  ·  STAFF  ·  VISITORS', '#1d2329', '#ffffff', '#f2c230'),
     shop: (() => { const t = M.shutter.map.clone(); t.repeat.set(2.6, 6); t.needsUpdate = true; const m = M.shutter.clone(); m.map = t; return m; })(),
   };
   return _um;
@@ -128,13 +138,14 @@ export function build(scene) {
   walls(u);
   mainRoad(u);
   riceGate(u);
-  shops(u);
-  mosqueBlock(u);
+  frontDrive(u);
+  highwayBlock(u);
   riceCore(u);
   riceHub(u);
   solar(only(u, 'ultraSuperBehind', 'super'));
   landBehindCut(only(u, 'ultraCutBehind', 'cut'));
   flourSide(u);
+  silosBehind(u);
   headOffice(u);
   backEast(u);
   mergeByMaterial(u);
@@ -161,7 +172,7 @@ function walls(u) {
   wall(wS, [0, -608], [0, UL.cut]); wall(wS, [0, -608], [440, -608]); wall(wS, [440, -608], [440, UL.cut]);
   wall(wC, [0, UL.cut], [440, UL.cut]);
   const fw = (x1, x2) => wall(w, [x1, F(x1) - 0.6], [x2, F(x2) - 0.6]);
-  fw(0, 41); fw(84.2, 110);                                                              // either side of the rice gate
+  fw(0, 41); fw(84.2, 94.8);                                                             // either side of the rice gate (v54: the car gate from x 94.8)
   // rice side ↔ people's road: 9 ft wall, a door to the rice office, then a low wall + railing past the mosque (gateway) and the shops
   const D = UL.div;
   const dR = Math.sqrt(35 * 35 - (D - UL.round.x) ** 2);                                                 // v45: opened round the roundabout (3 ft off its edge)
@@ -175,8 +186,12 @@ function walls(u) {
     slab(g, [[212.6, y1], [214, y1], [214, y2], [212.6, y2]], 0.25, M.concrete);
     label(g, text, 213.2, (y1 + y2) / 2, 11, '', 2);
   };
-  wall(w, [D, -190], [D, 140]); wall(w, [D, 185], [D, 405]);
+  wall(w, [D, -190], [D, 140]); wall(w, [D, 185], [D, 397]);
   pil(w, UL.round.y + dR);
+  // v54: the rice side's north edge — a 9 ft wall between the godown's apron and the front drive, a low wall + railing between the
+  // gate yard's waiting lane and the car lane
+  wall(w, [97.7, 397], [D, 397]); pil(w, 397); box(w, 96.7, 396, 98.7, 398, 10, M.brick);
+  segBox(w, [97.7, 397.6], [97.7, F(97.7) - 3], 1.1, 3.5, M.brick); segBox(w, [97.7, 397.6], [97.7, F(97.7) - 3], 1.4, 0.4, M.plaster, 3.5); panel(w, [97.7, 397.6], [97.7, F(97.7) - 3], 3.9, 2.6, M.railBlue);
   const [s1, s2] = UL.hubYS.super, [c1, c2] = UL.hubYS.cut, [f1, f2] = UL.farmGate;
   wall(wS, [D, UL.round.y + dR], [D, s1]); wall(wS, [D, s2], [D, -190]); [s1, s2].forEach(y => pil(wS, y));
   gateAt(wS, [s1, s2], 'Hub gate (from the roundabout)');
@@ -184,57 +199,79 @@ function walls(u) {
   wall(wC, [D, UL.round.y + dR], [D, f1]); wall(wC, [D, f2], [D, c1]); [f1, f2, c1, c2].forEach(y => pil(wC, y));
   gateAt(wC, [c1, c2], 'Hub gate (from the main road)');
   gateAt(wC, [f1, f2], 'Farm gate');
-  [[405, 425], [443, F(D) - 2.4]].forEach(([a, b]) => { segBox(w, [D, a], [D, b], 1.1, 3.5, M.brick); segBox(w, [D, a], [D, b], 1.4, 0.4, M.plaster, 3.5); panel(w, [D, a], [D, b], 3.9, 2.6, M.railBlue); });
-  [140, 185, 405, 425, 443].forEach(y => box(w, D - 1, y - 1, D + 1, y + 1, y < 200 ? 10 : 5, M.brick));
-  wall(w, [110, 500], [110, F(110) - 0.6]);                                              // shops' forecourt ↔ rice gate yard
+  [140, 185].forEach(y => box(w, D - 1, y - 1, D + 1, y + 1, 10, M.brick));
   // v46 (Saad): the flour yard's wall on the main road starts at the first truck bay (y 148), so the mill's north apron is open to the
   // main road (bollards: people, bikes and hand trolleys through, no trucks); one gate from the yard to the head office's walk (x 255–263);
   // a gate + drive from the flour road into the head office forecourt (y 534–558), like the campus gate on the main road
-  wall(w, [239.6, 148], [239.6, 290]);                                                   // flour yard ↔ main road
-  wall(w, [239.6, 290], [254.6, 290]); wall(w, [263.4, 290], [403, 290]);                // head office ↔ flour yard, gate at the walk
-  wall(w, [403, 290], [403, 533.4]); wall(w, [403, 558.6], [403, F(403) - 2.4]);         // head office ↔ flour road, gate at the east drive
-  [[239.6, 148], [254.6, 290], [263.4, 290]].forEach(([x, y]) => { box(w, x - 1, y - 1, x + 1, y + 1, 10, M.brick); box(w, x - 1.3, y - 1.3, x + 1.3, y + 1.3, 0.5, M.plaster, 10); });
+  // v54: the yard ends at y 236 (head office south of the front drive); the flour road's gate to the drive at y 400–424
+  wall(w, [239.6, 148], [239.6, 220]);                                                   // flour yard ↔ main road
+  wall(w, [239.6, 220], [254.6, 220]); wall(w, [263.4, 220], [403, 220]);                // head office ↔ flour yard, gate at the walk (v56: y 220)
+  wall(w, [403, 220], [403, 400]); wall(w, [403, 424], [403, F(403) - 2.4]);             // head office / block ↔ flour road, gate at the front drive
+  [[239.6, 148], [254.6, 220], [263.4, 220]].forEach(([x, y]) => { box(w, x - 1, y - 1, x + 1, y + 1, 10, M.brick); box(w, x - 1.3, y - 1.3, x + 1.3, y + 1.3, 0.5, M.plaster, 10); });
   const bol = (x, y) => { cyl(w, x, y, 0.45, 3, M.steelDark, 0, 10); cyl(w, x, y, 0.47, 0.4, M.yellow, 2.2, 10); };
   for (let y = 101; y < 117; y += 6) bol(239.4, y);                                      // apron ↔ main road (v50: y ≈119–147 is the flour office car park's entrance)
   [205.6, 209.2, 212.6].forEach(x => { bol(x, 141); bol(x, 184); });                     // rice office forecourt ↔ truck strip / godown apron
-  box(w, 255.2, 290.4, 255.6, 294.4, 6.5, M.steelGreen, 0.2); box(w, 262.4, 290.4, 262.8, 294.4, 6.5, M.steelGreen, 0.2);   // pedestrian gate, both leaves open
-  segBox(w, [403.6, 134], [403.6, 222], 0.9, 3, M.brick); segBox(w, [403.6, 246], [403.6, 250], 0.9, 3, M.brick);   // kerb wall, yard ↔ flour road
+  box(w, 255.2, 220.4, 255.6, 224.4, 6.5, M.steelGreen, 0.2); box(w, 262.4, 220.4, 262.8, 224.4, 6.5, M.steelGreen, 0.2);   // pedestrian gate, both leaves open
+  segBox(w, [403.6, 134], [403.6, 150], 0.9, 3, M.brick); segBox(w, [403.6, 182], [403.6, 220], 0.9, 3, M.brick);   // kerb wall, yard ↔ flour road (entry y 150–182)
+  [400.6, 423.4].forEach(y => { box(w, 401.8, y - 1.2, 404.2, y + 1.2, 10, M.stoneDark); box(w, 401.5, y - 1.5, 404.5, y + 1.5, 0.6, M.darkMetal, 10); });   // gate pillars: flour road → front drive
   tag(w, null, WALLS_CARD);
 }
 
-// ---------- the main road (people only), straight from the main gate to the houses street + the main gate itself ----------
+// ---------- the main road (people only), straight from the front drive to the houses street (v54: no main gate on the highway) ----------
 function mainRoad(u) {
   const r = new THREE.Group(); r.name = 'ultraMainRoad'; u.add(r);
   const R = UL.road, C = UL.linkC;
-  slab(r, upTo(R.x1, R.x2, R.y1), 0.25, M.road);
-  dashY(r, 226, -322, F(226) - 4);
+  slab(r, [[R.x1, R.y1], [R.x2, R.y1], [R.x2, R.y2], [R.x1, R.y2]], 0.25, M.road);
+  dashY(r, 226, -322, R.y2 - 4);
   slabR(r, C, 0.25, M.road); dashX(r, -346, 261, C.x2);
   footpath(r, { x1: 250, y1: -334, x2: 438.5, y2: -329 }, ['S'], FOOTPATH_CARD);              // v48: both start where the roundabout ends
   footpath(r, { x1: 260, y1: -363, x2: 436.6, y2: -358 }, ['N'], FOOTPATH_CARD);
   roundabout(r, ROUND_CARD, UL.round);                                                                           // v45 (Saad): as in Extended Land
-  for (let y = 540; y > -350; y -= 80) if (y < 95 || y > 300) lamp(r, 238.7, y, 'W');
+  for (let y = 380; y > -350; y -= 80) if (y < 95 || y > 300) lamp(r, 238.7, y, 'W');
   [300, 400].forEach(x => lamp(r, x, -333.4, 'S'));
-  // main gate: 19 ft pillars, arch beam with the name board, open steel leaves, boom + guard room just inside, speed breaker
-  const gg = new THREE.Group(); gg.name = 'ultraMainGate'; r.add(gg);
-  const xa = R.x1 - 1.8, xb = R.x2 + 1.8, A = [xa, F(xa)], B = [xb, F(xb)];
-  [A, B].forEach(([x, y]) => { box(gg, x - 1.8, y - 1.8, x + 1.8, y + 1.8, 19, M.brick); box(gg, x - 2.2, y - 2.2, x + 2.2, y + 2.2, 1, M.plaster, 19); cyl(gg, x, y, 0.7, 1.6, M.whitePaint, 20, 10); });
-  segBox(gg, A, B, 1.4, 3.6, M.plaster, 15.4);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(23.5, 3), M.gateSign);
-  sign.position.copy(P((xa + xb) / 2 + N[0] * 0.75, (A[1] + B[1]) / 2 + N[1] * 0.75, 17.2)); sign.rotation.y = FACE; sign.userData.keep = true; gg.add(sign);
-  const leaf = (x, y, a) => { const l = new THREE.Mesh(new THREE.BoxGeometry(12, 8, 0.4), M.steelGreen); l.geometry.translate(6, 4, 0); l.position.copy(P(x, y, 0.5)); l.rotation.y = a; l.castShadow = true; l.userData.keep = true; gg.add(l); };
-  leaf(A[0] + 1.8, A[1], ANG - 1.35); leaf(B[0] - 1.8, B[1], ANG + Math.PI + 1.35);
-  boom(gg, R.x2 - 0.8, R.x1 + 1, 574);
-  for (let i = 0; i < 6; i++) box(gg, R.x1 + 0.5 + i * 4, 562, R.x1 + 2.5 + i * 4, 564, 0.15, i % 2 ? M.whitePaint : M.steelDark, 0.25);
-  box(gg, 242.5, 572, 252, 582, 9, M.house); box(gg, 242.1, 571.6, 252.4, 582.4, 0.6, M.slab, 9); box(gg, 242.3, 574, 242.5, 580, 4, M.glass, 3.5);
-  cyl(gg, 240.2, 588, 0.3, 22, M.steel, 0, 8); box(gg, 238.6, 587.5, 241.6, 588.5, 0.8, M.steelDark, 22);
-  apron(r, R.x1 - 3.6, R.x2 + 3.6, 8);
-  car(r, 220, 470, Math.PI, 0xffffff); car(r, 232, 200, 0, 0x2b2f36); car(r, 220, -100, Math.PI, 0x7a1f1f);
-  person(r, 236, 430, 0.25, M.kurta2);
-  tag(gg, null, MAIN_GATE_CARD);
-  label(gg, 'Main gate (people)', 226, F(226) - 2, 25, 'major', 1);
+  car(r, 220, 340, Math.PI, 0xffffff); car(r, 232, 200, 0, 0x2b2f36); car(r, 220, -100, Math.PI, 0x7a1f1f);
+  person(r, 236, 330, 0.25, M.kurta2);
   tag(r, null, MAIN_ROAD_CARD);
   label(r, 'Main road · people only · 24 ft, straight', 226, 330, 1, 'road', 2);
   label(r, 'Houses street', 330, -346, 1, 'road', 2);
+}
+
+// ---------- v54 (Saad): car gate beside the rice gate, car lane, front drive along the highway block's back ----------
+// Staff, visitors and the family come in by the car gate (or the flour gate) and drive along the front drive to the main road, the head
+// office and the flour road; no truck uses it. Traffic keeps left: in on the lane's east half, out on its west half.
+function frontDrive(u) {
+  const r = new THREE.Group(); r.name = 'ultraFrontDrive'; u.add(r);
+  const C = UL.carLane, Dv = UL.drive, [ga, gb] = UL.carGate;
+  slab(r, upTo(C.x1 + 0.3, C.x2, Dv.y2 - 1), 0.25, M.road);
+  slabR(r, Dv, 0.25, M.road);
+  dashY(r, 110, Dv.y2 + 2, F(110) - 6); dashX(r, 412, 126, 210); dashX(r, 412, 242, 400);
+  arrows(r, [[116, 520, 'S'], [116, 450, 'S'], [104, 470, 'N'], [104, 530, 'N'], [160, 418, 'E'], [300, 418, 'E'], [190, 406, 'W'], [340, 406, 'W']]);
+  footpath(r, { x1: 122.6, y1: 424.4, x2: 402.4, y2: 429.4 }, ['S'], FOOTPATH_CARD);
+  [150, 290, 380].forEach(x => lamp(r, x, 429, 'S')); lamp(r, 122.2, 480, 'W');
+  const cg = new THREE.Group(); cg.name = 'ultraCarGate'; r.add(cg);
+  frontGate(cg, ga, gb, 15, UM().cars, 22);
+  apron(cg, ga + 1.4, gb, 2);
+  boom(cg, gb - 2.4, ga + 2.4, F(110) - 14);
+  tag(cg, null, CAR_GATE_CARD);
+  label(cg, 'Car gate · staff + visitors', 110, F(110) - 2, 21, 'major', 1);
+  car(r, 116, 505, Math.PI, 0xffffff); car(r, 104, 440, 0, 0x2b2f36); car(r, 180, 418, -Math.PI / 2, 0x7a1f1f); car(r, 330, 406, Math.PI / 2, 0xd8d4cc);
+  tag(r, null, FRONT_DRIVE_CARD);
+  label(r, 'Front drive · cars · 24 ft', 300, 412, 1, 'road', 2);
+  label(r, 'Car lane', 110, 470, 1, 'road', 2);
+}
+
+// ---------- v54 (Saad): the highway block — empty, or (v55) one of seven designs made for it (built in highway.js) ----------
+function highwayBlock(u) {
+  const b = new THREE.Group(); b.name = 'ultraHighwayBlock'; u.add(b);
+  const K = UL.block;
+  slab(b, [[K.x1, K.y1 + 0.6], [K.x2, K.y1 + 0.6], [K.x2, F(K.x2) - 0.6], [K.x1, F(K.x1) - 0.6]], 0.12, M.soil, -0.06);
+  wall(b, [K.x1, K.y1], [K.x1, F(K.x1) - 0.6]);
+  tag(b, null, BLOCK_CARD);
+  // v55: the seven designs (highway.js) bring their own back wall (with the mosque's gate) and an open frontage; empty is walled all round
+  const e = new THREE.Group(); e.name = 'ultraBlockEmpty'; e.userData.hw = [0]; b.add(e);
+  wall(e, [K.x1, K.y1], [403, K.y1]); wall(e, [125.2, F(125.2) - 0.6], [K.x2, F(K.x2) - 0.6]);
+  tag(e, null, BLOCK_CARD);
+  label(e, 'Highway block · empty (choose under Front zone)', 262, 512, 4, 'major', 1);
 }
 
 // ---------- rice gate yard: gate, waiting lanes, in/out weighbridges round a cabin island, paddy purchase office; the spine ----------
@@ -246,11 +283,11 @@ function riceGate(u) {
   dashY(g, 56.6, S.y1, 405);
   arrows(g, [[62.6, 380, 'S'], [62.6, 250, 'S'], [62.6, 100, 'S'], [62.6, 2, 'S'], [50.6, 40, 'N'], [50.6, 200, 'N'], [50.6, 370, 'N']]);
   // gate yard: paving each side of the spine, waiting lanes on the east (entered right inside the gate), scale lane, turn onto the spine
-  slab(g, upTo(S.x2, 109.4, 395), 0.24, M.concrete);
+  slab(g, upTo(S.x2, 97.1, 395), 0.24, M.concrete);                                               // v54: the car lane takes x 98–122
   slab(g, upTo(0.6, S.x1, 410.5), 0.24, M.concrete);
-  [86, 97.7].forEach(x => box(g, x - .2, 486, x + .2, F(x) - 3, 0.05, M.whitePaint, 0.24, false));
+  box(g, 85.8, 486, 86.2, F(86) - 3, 0.05, M.whitePaint, 0.24, false);
   box(g, 70.8, 418, 71.2, 486, 0.05, M.whitePaint, 0.24, false);
-  arrows(g, [[78.3, 530, 'S'], [91.8, 520, 'S'], [103.3, 515, 'S'], [78.3, 500, 'S'], [74, 409, 'W']], 0.25);
+  arrows(g, [[78.3, 530, 'S'], [91.8, 520, 'S'], [78.3, 500, 'S'], [74, 409, 'W']], 0.25);
   // cabin island between the out-scale (west) and the in-scale (east): weighbridge operator + paddy sampler, windows both sides
   box(g, 57, 430, 71, 480, 0.6, M.stone);
   box(g, 59, 440, 69, 470, 10, M.cabin, 0.6); box(g, 58.4, 439.4, 69.6, 470.6, 0.5, M.trimRed, 10.6);
@@ -270,12 +307,12 @@ function riceGate(u) {
   frontGate(g, ga - 1.8, gb + 1.8, 17, UM().rice, 32);
   apron(g, ga - 2, gb + 2, 10);
   // traffic
-  truck(g, 78.3, 450, Math.PI, true); truck(g, 91.8, 515, Math.PI, true); tractor(g, 103.3, 505, Math.PI, true, 0); truck(g, 62.6, 505, Math.PI, true);
+  truck(g, 78.3, 450, Math.PI, true); truck(g, 91.8, 515, Math.PI, true); truck(g, 62.6, 505, Math.PI, true);
   truck(g, 50.4, 455, 0, false); tractor(g, 78.3, 520, Math.PI, true, 0);
   person(g, 40, 458, 0.24, M.kurta2); person(g, 18, 488, 0.24, M.kurta3); person(g, 72.5, 452, 0.6);
-  tag(g, { x1: 0, y1: 410, x2: 110, y2: F(110) }, RICE_GATE_CARD);
+  tag(g, { x1: 0, y1: 410, x2: 97.7, y2: F(97.7) }, RICE_GATE_CARD);
   label(g, 'Rice gate · paddy in, rice out', 62.6, F(62.6) - 2, 23, 'major', 1);
-  label(g, 'Waiting lanes', 92, 515, 14, '', 2);
+  label(g, 'Waiting lane', 92, 515, 14, '', 2);
   label(g, 'Weighbridges · in + out', 64, 455, 16, '', 1);
   label(g, 'Paddy purchase office', 22, 458, 15, '', 2);
   const sp = new THREE.Group(); sp.name = 'riceSpine'; g.add(sp);
@@ -283,50 +320,18 @@ function riceGate(u) {
   label(sp, 'Rice spine · 24 ft · two-way', 56.6, 140, 1, 'road', 2);
 }
 
-// ---------- shops on the highway: 8 shops, G+1, with their own forecourt open to the road ----------
-function shops(u) {
-  const s = new THREE.Group(); s.name = 'ultraShops'; u.add(s);
-  const T0 = 112, NS = 8, W = 11, D = 24, SET = 30, H1 = 12, H2 = 10;
-  slab(s, [[110.6, 500], [212.6, 500], [212.6, F(212.6) - 0.3], [110.6, F(110.6) - 0.3]], 0.24, M.concrete);
-  for (let i = 0; i < NS; i++) {
-    const t = T0 + (i + 0.5) * W, c = at(t, -SET - D / 2);
-    const b1 = new THREE.Mesh(new THREE.BoxGeometry(W - 0.3, H1, D), [M.house, M.house, M.slab, M.slab, M.house, UM().shop]);
-    b1.position.copy(P(c[0], c[1], H1 / 2)); b1.rotation.y = ANG; b1.castShadow = true; b1.receiveShadow = true; b1.userData.keep = true; s.add(b1);
-    const b2 = new THREE.Mesh(worldBox(W - 0.3, H2, D), [M.house, M.house, M.slab, M.slab, M.house, M.flats]);
-    b2.position.copy(P(c[0], c[1], H1 + H2 / 2)); b2.rotation.y = ANG; b2.castShadow = true; b2.receiveShadow = true; b2.userData.keep = true; s.add(b2);
-    const cc = at(t, -SET + 2), cn = new THREE.Mesh(new THREE.BoxGeometry(W, 0.4, 4), i % 2 ? M.canopyBand : M.trimRed);
-    cn.position.copy(P(cc[0], cc[1], 10)); cn.rotation.y = ANG; cn.userData.keep = true; s.add(cn);
-  }
-  const pa = new THREE.Mesh(new THREE.BoxGeometry(NS * W + 0.6, 3, D + 0.6), M.plaster); const pc = at(T0 + NS * W / 2, -SET - D / 2);
-  pa.position.copy(P(pc[0], pc[1], H1 + H2 + 1.5)); pa.rotation.y = ANG; pa.userData.keep = true; s.add(pa);
-  const bl = at(T0, -SET - D - 0.4), br = at(T0 + NS * W, -SET - D - 0.4);
-  segBox(s, [110.6, 505.3], bl, 1.1, 8, M.brick); segBox(s, br, [212.6, br[1] - 1.5], 1.1, 8, M.brick);     // close the forecourt off behind
-  for (let i = 0; i <= NS; i++) { const a = at(T0 + i * W, -2), b = at(T0 + i * W, -SET + 2); segBox(s, a, b, 0.3, 0.05, M.whitePaint, 0.24); }
-  [[1, 0x7a1f1f], [2, 0xffffff], [4, 0x2b2f36], [6, 0x9aa3a8]].forEach(([i, col]) => car(s, ...at(T0 + (i + 0.5) * W, -15), ANG + Math.PI, col));
-  person(s, ...at(T0 + 3.4 * W, -27), 0.24); person(s, ...at(T0 + 5.2 * W, -26), 0.24, M.kurta3); person(s, ...at(T0 + 7.3 * W, -10), 0.24, M.kurta2);
-  apron(s, 112, 208, 0);
-  tag(s, null, SHOPS_CARD);
-  label(s, 'Shops · 8 (G+1) on the highway', ...at(T0 + NS * W / 2, -SET - D / 2), 27, 'major', 1);
-}
-
-// ---------- mosque + drivers' rest area (Extended Land's, 18 ft further east), between the gate yard and the main road ----------
-function mosqueBlock(u) {
-  const m = new THREE.Group(); m.name = 'ultraMosque'; u.add(m);
-  slab(m, [[109.6, 395], [212.6, 395], [212.6, 500], [109.6, 500]], 0.36, M.slab, 0.2);
-  [[109.6, 395, 212.6, 396.2], [109.6, 396.2, 110.8, 420], [109.6, 440, 110.8, 500]].forEach(([a, b, c, d]) => box(m, a, b, c, d, 2.2, M.hedge, 0.5));
-  const w = new THREE.Group(); w.position.x = UL.mosqueDX; m.add(w);
-  mosque(w); restArea(w);
-  w.traverse(o => { if (o.name === 'mosque') o.userData.info = MOSQUE_CARD; if (o.name === 'restArea') o.userData.info = REST_CARD; });   // v43: their Ultra cards
-  footpath(m, { x1: 208, y1: 405, x2: 212.6, y2: 470 }, ['E']);
-  trees(m, [[118, 478, 0.5, 0], [150, 484, 0.45, 0], [190, 476, 0.5, 0], [200, 400, 0.4, 0]], 47);
-  person(m, 210, 434, 0.56, M.kurta3);
-  label(m, 'Mosque gate from the main road', 211, 434, 9, '', 2);
-}
-
 // ---------- rice core: paddy godown on the old drying yard (v45), truck strip, east lane, rice mill hall (10.6 ft east), rice office ----------
 function riceCore(u) {
   const c = new THREE.Group(); c.name = 'ultraRiceCore'; u.add(c);
-  paddyGodownFront(c, { GD: UL.godownF, apron: roundRectPts(UL.yard, YARD_R), eastDoors: [], card: GODOWN_CARD, trucks: [[79, 300, Math.PI]] });   // v45 (Saad)
+  // v57 (Saad): every side has room for a truck to pass — 24 ft lanes on the north, east and south (one-way, clockwise: in off the spine or
+  // straight from the in-scale, east along the north end, south down the east side, west along the south end back to the spine); on the
+  // west, the ≈16 ft apron where trucks stand at the doors, beside the 24 ft spine. The apron is square and runs out to the walls.
+  const Y = UL.yard, gdn = paddyGodownFront(c, { GD: UL.godownF, apron: [[Y.x1, Y.y1], [Y.x2, Y.y1], [Y.x2, Y.y2], [Y.x1, Y.y2]], eastDoors: [], westDoors: [247, 295, 343],
+    card: GODOWN_CARD, trucks: [[77.5, 295, Math.PI], [200.6, 268, Math.PI]], title: 'Paddy godown · ≈2,100 t (24 ft truck lanes round it)' });   // v45 (Saad)
+  const GL = new THREE.Group(); GL.name = 'ultraGodownLanes'; gdn.add(GL);
+  arrows(GL, [[112, 384.2, 'E'], [164, 384.2, 'E'], [200.6, 340, 'S'], [200.6, 225, 'S'], [164, 197, 'W'], [112, 197, 'W']], 0.32);
+  tag(GL, null, GODOWN_LANES_CARD);
+  label(GL, 'Truck lane · 24 ft · one-way', 200.6, 300, 1, 'road', 2);
   const L = new THREE.Group(); L.name = 'ultraRiceLanes'; c.add(L);
   slabR(L, UL.strip, 0.26, M.concrete);
   slabR(L, { x1: UL.laneE.x1, y1: 12, x2: UL.laneE.x2, y2: 110 }, 0.26, M.concrete);
@@ -467,31 +472,43 @@ function flourSide(u) {
   // gate house by the scales: weighbridge cabin (window onto the out-scale) + wheat QC lab; probe over the in-scale
   const G = UL.gateHouse;
   box(rd, G.x1, G.y1, G.x2, G.y2, 11, M.lab, 0.22); box(rd, G.x1 - .4, G.y1 - .4, G.x2 + .4, G.y2 + .4, 0.6, M.trimRed, 11.2);
-  box(rd, G.x2, 256, G.x2 + .2, 282, 4.5, M.glass, 3.5); box(rd, 386, G.y2, 392, G.y2 + .2, 7, M.wood, 0.22);
-  cyl(rd, 422, 306, 0.6, 16, M.steelBlue, 0, 10); strut(rd, [422, 306, 15.4], [430.7, 284, 15.4], 0.6, M.steelBlue); strut(rd, [430.7, 284, 15], [430.7, 284, 6], 0.25, M.steel);
-  truck(rd, 430.8, 270, Math.PI, true); truck(rd, 413.2, 268, 0, true);
+  box(rd, G.x2, 191, G.x2 + .2, 211, 4.5, M.glass, 3.5); box(rd, G.x1 - .2, 198, G.x1, 204, 7, M.wood, 0.22);
+  box(rd, G.x1 - .25, 206, G.x1 - .05, 214, 4, M.glass, 3.5);                                           // lab window (west)
+  cyl(rd, 422, 256, 0.6, 16, M.steelBlue, 0, 10); strut(rd, [422, 256, 15.4], [430.7, 234, 15.4], 0.6, M.steelBlue); strut(rd, [430.7, 234, 15], [430.7, 234, 6], 0.25, M.steel);
+  truck(rd, 430.8, 220, Math.PI, true); truck(rd, 413.2, 218, 0, true);
   [360, 400, 440, 480].forEach((y, i) => truck(rd, 430.8, y, Math.PI, i % 2 === 0));
   person(rd, 404.6, 262, 0.25, M.kurta2);
   tag(rd, null, FLOUR_ROAD_CARD);
   label(rd, 'Flour gate · wheat in, flour out', 421, F(421) - 2, 23, 'major', 1);
   label(rd, 'Flour road · 36 ft · ≈8 trucks queue inside', 422, 470, 2, 'road', 2);
-  label(rd, 'Weighbridges · gate house + wheat QC lab', 405, 270, 16, '', 1);
-  // apron along the mill's north doors + the yard
+  label(rd, 'Weighbridges · in + out', 422, 236, 3, '', 2);
+  label(rd, 'Gate house · weighbridge cabin + wheat QC lab', 391, 201, 16, '', 1);
+  // apron along the mill's north doors + the yard (v54: shorter — entry lane with the wheat pit, 5 truck bays, truckers' rest)
   const yd = new THREE.Group(); yd.name = 'ultraFlourYard'; fs.add(yd);
   slabR(yd, UL.apron, 0.24, M.concrete); slabR(yd, UL.flourYard, 0.22, M.concrete);
-  box(yd, 278, 134, 278.4, 272, 0.05, M.whitePaint, 0.22, false); box(yd, 316, 134, 316.4, 222, 0.05, M.whitePaint, 0.22, false);
-  arrows(yd, [[395, 234, 'W'], [300, 236, 'W'], [297, 205, 'S'], [297, 160, 'S'], [300, 121, 'E'], [370, 121, 'E']], 0.24);
-  for (let i = 0; i <= 8; i++) { const y = UL.bays.y1 + i * 15; box(yd, 240.2, y - .25, 278, y + .25, 0.05, M.whitePaint, 0.22, false); }
+  box(yd, 278, 134, 278.4, 210, 0.05, M.whitePaint, 0.22, false);
+  [150.4, 181.6].forEach(y => box(yd, 316, y - .2, 403, y + .2, 0.05, M.whitePaint, 0.22, false));          // entry lane from the flour road
+  arrows(yd, [[396, 166, 'W'], [325, 166, 'W'], [297, 160, 'S'], [297, 140, 'S'], [300, 121, 'E'], [370, 121, 'E']], 0.24);
+  for (let i = 0; i <= 4; i++) { const y = UL.bays.y1 + i * 15; box(yd, 240.2, y - .25, 278, y + .25, 0.05, M.whitePaint, 0.22, false); }
   box(yd, 241, UL.bays.y1, 241.7, UL.bays.y2, 0.6, M.yellow, 0.22);
-  [0, 1, 3, 5, 6].forEach((i, k) => truck(yd, 259, UL.bays.y1 + 7.5 + i * 15, -Math.PI / 2, k % 2 === 0));
-  truck(yd, 297, 180, Math.PI, true); truck(yd, 362, 116, -Math.PI / 2, false);
+  [0, 2].forEach((i, k) => truck(yd, 259, UL.bays.y1 + 7.5 + i * 15, -Math.PI / 2, k % 2 === 0));
+  truck(yd, 384, 166, Math.PI / 2, true); truck(yd, 362, 116, -Math.PI / 2, false);
   person(yd, 290, 140, 0.22); person(yd, 320, 104, 0.22, M.kurta3);
   [[280, 133], [380, 133]].forEach(([x, y]) => lamp(yd, x, y, 'S'));
-  slab(yd, [[254, 279], [264, 279], [264, 289.4], [254, 289.4]], 0.27, M.paver);                         // v46: landing inside the gate to the head office walk
-  box(yd, 264, 281, 380, 281.5, 0.05, M.yellow, 0.23, false); box(yd, 264, 286.5, 380, 287, 0.05, M.yellow, 0.23, false);   // painted walkway to the gate house
-  for (let x = 268; x < 378; x += 8) box(yd, x, 283.2, x + 3, 284.8, 0.05, M.whitePaint, 0.23, false);
+  slab(yd, [[254, 210.6], [264, 210.6], [264, 220], [254, 220]], 0.27, M.paver);                       // landing inside the gate to the head office walk
+  // truckers' rest: open shed with charpais + a chai counter, washroom block
+  const tr = new THREE.Group(); tr.name = 'ultraTruckersRest'; yd.add(tr);
+  slab(tr, [[316, 185], [354, 185], [354, 219.4], [316, 219.4]], 0.3, M.slab);
+  [[318, 187], [352, 187], [318, 206], [352, 206]].forEach(([x, y]) => box(tr, x - .3, y - .3, x + .3, y + .3, 10, M.steel, 0.3));
+  box(tr, 316.5, 185.5, 353.5, 207, 0.4, M.roof, 10.3);
+  [[324, 192], [334, 192], [344, 192], [324, 201], [344, 201]].forEach(([x, y]) => { box(tr, x - 1.5, y - 3, x + 1.5, y + 3, 0.3, M.wood, 1.4); box(tr, x - 1.3, y - 2.8, x + 1.3, y + 2.8, 0.12, M.straw, 1.7); });
+  box(tr, 331, 198, 339, 202, 3.4, M.wood, 0.3);
+  box(tr, 318, 208, 352, 219, 9, M.plaster, 0.3); box(tr, 317.6, 207.6, 352.4, 219.4, 0.5, M.slab, 9.3);
+  person(tr, 330, 196, 0.3, M.kurta2); person(tr, 340, 203, 0.3);
+  tag(tr, null, TRUCKERS_CARD);
+  label(tr, 'Truckers’ rest · chai · washrooms', 335, 198, 13, '', 2);
   slab(yd, [[238, 99], [239.6, 99], [239.6, 148], [238, 148]], 0.25, M.concrete);
-  tag(yd, { x1: 239.6, y1: 99, x2: 404, y2: 290 }, FLOUR_YARD_CARD);
+  tag(yd, { x1: 239.6, y1: 99, x2: 404, y2: 220 }, FLOUR_YARD_CARD);
   // v50 (Saad): 4 car bays for the flour mill in the apron's dead-end corner in front of the office annex, entered from the main road;
   // bollards on the yard sides keep cars and trucks apart
   const fp = new THREE.Group(); fp.name = 'ultraFlourParking'; fs.add(fp);
@@ -506,116 +523,122 @@ function flourSide(u) {
   box(fp, 240, 133, 246, 133.3, 0.05, M.whitePaint, 0.28, false); box(fp, 240, 124, 246, 124.3, 0.05, M.whitePaint, 0.28, false);   // entry / exit marks
   tag(fp, { x1: 239.6, y1: 99, x2: 278, y2: 148 }, FLOUR_PARK_CARD);
   label(fp, 'Flour office parking · 4 (from the main road)', 259, 128, 4, 'road', 2);
-  label(yd, 'Truck bays · 8 (waiting for the docks)', 259, 210, 15, '', 2);
+  label(yd, 'Truck bays · 4 (waiting for the docks)', 259, 180, 15, '', 2);
   label(yd, 'Flour despatch docks (north doors)', 330, 104, 18, '', 1);
-  label(yd, 'Gate to the head office walk', 259, 284, 9, '', 2);
-  // silos 2 × 2 + galleries + elevator + intake pit + bridge conveyor into the mill
-  const sg = new THREE.Group(); sg.name = 'ultraSilos'; fs.add(sg);
+  label(yd, 'Gate to the head office walk', 259, 215, 9, '', 2);
+  // v54 (Saad): wheat intake in the yard (pit on the entry lane, pre-cleaner, 98 ft elevator), a covered belt at 66–96 ft over the
+  // mill to the silos behind it
+  const wi = new THREE.Group(); wi.name = 'ultraWheatIntake'; fs.add(wi);
+  boxR(wi, UL.pit, 0.3, M.steelDark, 0, false);
+  for (let x = UL.pit.x1 + 1; x < UL.pit.x2; x += 1.5) box(wi, x - .1, UL.pit.y1 + .5, x + .1, UL.pit.y2 - .5, 0.32, M.steel, 0, false);
+  [[336, 156], [356, 156], [336, 176], [356, 176]].forEach(([x, y]) => box(wi, x - .35, y - .35, x + .35, y + .35, 18, M.steel));
+  box(wi, 335, 155, 357, 177, 0.4, M.roof, 18.2);
+  elevator(wi, 360, 189, 98, { platform: 2.5 });
+  box(wi, 364, 185, 374, 194, 7, M.machineBlue);                                                        // pre-cleaner
+  strut(wi, [350, 174, 1.5], [359, 188, 3], 1.2, M.steelGreen);                                         // screw from the pit
+  const A = [360, 189, 96], Bz = [395, -14, 66], at3 = (y) => { const t = (A[1] - y) / (A[1] - Bz[1]); return [A[0] + (Bz[0] - A[0]) * t, y, A[2] + (Bz[2] - A[2]) * t]; };
+  strut(wi, A, Bz, 3, M.steelGreen);
+  [[142, 0], [64, 66]].forEach(([y, z0]) => { const [x, , z] = at3(y); box(wi, x - 1, y - 1, x + 1, y + 1, z - z0 - 1.5, M.steelGreen, z0); box(wi, x - 2, y - 2, x + 2, y + 2, 0.6, M.steelDark, z0); });
+  tag(wi, null, SILO_CARD);
+  label(wi, 'Wheat intake · belt to the silos behind the mill', 346, 166, 22, '', 2);
+}
+
+// ---------- v54 (Saad): wheat silos 2 × 2 behind the flour mill (free land's north-east corner), bridge into the mill's south face ----------
+function silosBehind(u) {
+  const sg = new THREE.Group(); sg.name = 'ultraSilos'; u.add(sg);
   const R = 18, H = 46;
+  slab(sg, [[352, -106], [436, -106], [436, -18], [352, -18]], 0.3, M.concrete);
+  slab(sg, [[386, -18], [404, -18], [404, -6], [386, -6]], 0.3, M.concrete);
   UL.silos.forEach(([x, y]) => {
     const f = new THREE.Mesh(new THREE.CylinderGeometry(R + 1, R + 1, 1.5, 48), M.slab); f.position.copy(P(x, y, 0.75)); f.receiveShadow = true; sg.add(f);
     const c = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 48, 1, true), BM().silo); c.position.copy(P(x, y, 1.5 + H / 2)); c.castShadow = true; c.receiveShadow = true; sg.add(c);
     [10, 20, 30, 40].forEach(z => { const ring = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.15, R + 0.15, 0.5, 48, 1, true), M.steel); ring.position.copy(P(x, y, 1.5 + z)); sg.add(ring); });
     const roof = new THREE.Mesh(new THREE.ConeGeometry(R + 0.5, 8, 48), M.stainless); roof.position.copy(P(x, y, 1.5 + H + 4)); roof.castShadow = true; sg.add(roof);
-    const lx = x < 355 ? x - R - 0.6 : x + R + 0.6;                                                    // ladder on the outer side
+    const lx = x < 395 ? x - R - 0.6 : x + R + 0.6;                                                    // ladder on the outer side
     box(sg, lx - .3, y - .3, lx + .3, y + .3, H + 6, M.steelDark);
     for (let z = 4; z < H; z += 3) box(sg, lx - .3, y - .8, lx + .3, y + .8, 0.15, M.steelDark, z);
     box(sg, x - .6, y - .6, x + .6, y + .6, 2.5, M.steelDark, 1.5 + H + 7.5);
   });
-  box(sg, 353.7, 142, 356.3, 252, 2.6, M.steelGreen, 57); railRect(sg, 353.7, 142, 356.3, 252, 59.6, M.railGreen, 'EW');
-  [160, 202].forEach(y => box(sg, 334, y - 1.3, 376, y + 1.3, 2.6, M.steelGreen, 57));
-  elevator(sg, 346, 251, 66, { platform: 2.5 });
-  strut(sg, [346, 251, 67], [355, 250, 59.6], 1.4, M.steelGreen);
-  box(sg, 350, 254, 358, 262, 7, M.machineBlue);                                                         // pre-cleaner
-  boxR(sg, UL.pit, 0.3, M.steelDark, 0, false);
-  for (let x = UL.pit.x1 + 1; x < UL.pit.x2; x += 1.5) box(sg, x - .1, UL.pit.y1 + .5, x + .1, UL.pit.y2 - .5, 0.32, M.steel, 0, false);
-  [[334, 222.4], [358, 222.4], [334, 245.6], [358, 245.6]].forEach(([x, y]) => box(sg, x - .35, y - .35, x + .35, y + .35, 18, M.steel));
-  const cr = box(sg, 332, 221, 360, 247, 0.4, M.roof, 18.2); cr.rotation.z = 0.03;
-  truck(sg, 346, 232, Math.PI / 2, true);
-  strut(sg, [355, 142, 58.3], [372, 99.5, 57], 3, M.steelGreen);                                         // bridge conveyor over the apron into the mill
-  box(sg, 357.4, 134.6, 358.6, 135.8, 57.4, M.steelGreen);
-  tag(sg, { x1: 316, y1: 142, x2: 394, y2: 262 }, SILO_CARD);
-  label(sg, 'Wheat silos · 2 × 2 · ≈3,700–4,000 t', 355, 181, 68, 'major', 1);
-  label(sg, 'Intake pit', 346, 232, 21, '', 2);
+  box(sg, 393.7, -104, 396.3, -14, 2.6, M.steelGreen, 57); railRect(sg, 393.7, -104, 396.3, -14, 59.6, M.railGreen, 'EW');
+  [-42, -84].forEach(y => box(sg, 374, y - 1.3, 416, y + 1.3, 2.6, M.steelGreen, 57));
+  elevator(sg, 395, -12, 68, { platform: 2.5 });
+  strut(sg, [395, -10, 60], [395, 30, 56], 2.6, M.steelGreen);                                        // bridge over the bran store into the mill
+  [[352, -18], [352, -106], [436, -106], [436, -18]].forEach((p, k, a) => { const q = a[(k + 1) % 4]; if (k === 0) { fenceRun(sg, p, [352, -56]); fenceRun(sg, [352, -68], q); } else fenceRun(sg, p, q); });
+  truck(sg, 362, -62, Math.PI, false);
+  tag(sg, { x1: 352, y1: -106, x2: 436, y2: -18 }, SILO_CARD);
+  label(sg, 'Wheat silos · 2 × 2 · ≈3,700–4,000 t (behind the mill)', 395, -63, 68, 'major', 1);
 }
 
-// ---------- head office + family apartment (Extended Land's building, same size) turned to face the highway ----------
+// ---------- head office + family apartment (Extended Land's building, same size), v54: south of the front drive, facing it ----------
+// The entrances are on the front drive (Saad): a drop-off lay-by under the porte-cochère (in at its west mouth, out through the
+// parking aisle) and the parking aisle itself; people from the flour yard use the walk's gate in the yard wall.
 function headOffice(u) {
   const c = new THREE.Group(); c.name = 'ultraHq'; u.add(c);
   const Q = UL.hq;
-  slab(c, [[Q.x1, Q.y1], [Q.x2, Q.y1], [Q.x2, F(Q.x2) - 1.2], [Q.x1, F(Q.x1) - 1.2]], 0.3, M.grass);
-  // forecourt: drop-off under the porte-cochère, loop round the island (fountain + flags), drive from the campus gate (24 ft)
-  const IS = [[307, 522], [335, 522], [335, 558], [307, 558]];
-  slab(c, [[294, 494], [348, 494], [348, 572], [294, 572]], 0.34, M.stone, 0, [IS.slice().reverse()]);
-  slab(c, IS, 0.4, M.grass);
-  slab(c, [[Q.x1, 534], [294, 534], [294, 558], [Q.x1, 558]], 0.34, M.stone);
-  slab(c, [[348, 534], [Q.x2, 534], [Q.x2, 558], [348, 558]], 0.34, M.stone);                          // v46 (Saad): drive from the flour road's gate
-  slab(c, [[348, 494], [382, 494], [382, 522], [348, 522]], 0.34, M.asphalt);
-  slab(c, [[358, 300], [Q.x2, 300], [Q.x2, 494], [358, 494]], 0.34, M.asphalt);                          // parking aisle (24 ft) + bays
-  slab(c, [[286, 352], [358, 352], [358, 367], [286, 367]], 0.34, M.concrete);                          // service yard (generator, chillers)
-  cyl(c, 321, 540, 6.5, 0.5, M.stoneDark, 0.3, 32); cyl(c, 321, 540, 5.7, 0.15, M.water, 0.75, 32); cyl(c, 321, 540, 1.1, 4.2, M.stone, 0.3, 16); cyl(c, 321, 540, 2, 0.3, M.stone, 4.5, 16);
-  [[331, 532], [331, 528], [331, 524]].forEach(([x, y], i) => { cyl(c, x, y, 0.18, 26, M.fin, 0.4, 8); box(c, x - .05, y - 5.2, x + .05, y - .2, 3.2, [M.tarpGreen, M.whitePaint, M.trimRed][i], 21.5); });
-  [[311, 526], [311, 554], [331, 554]].forEach(([x, y]) => box(c, x - 1.2, y - 1.2, x + 1.2, y + 1.2, 1.4, M.hedge, 0.4));
-  car(c, 328, 508, Math.PI / 2, 0x111418);
-  // campus gate from the main road + sign wall; hedge along the main road
-  [[241, 534.6], [241, 557.4]].forEach(([x, y]) => { box(c, x - 1.2, y - 1.2, x + 1.2, y + 1.2, 9, M.stoneDark); box(c, x - 1.5, y - 1.5, x + 1.5, y + 1.5, 0.6, M.darkMetal, 9); });
-  box(c, 240.6, 561, 242, 583, 5.5, M.stoneDark, 0.3);
-  const gs = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), M.hqSign); gs.position.copy(P(240.5, 572, 3.2)); gs.rotation.y = -Math.PI / 2; gs.userData.keep = true; c.add(gs);
-  // v46: the same gate on the east, from the flour road (pillars on the wall line, sign on the wall's road face)
-  [[403, 534.6], [403, 557.4]].forEach(([x, y]) => { box(c, x - 1.2, y - 1.2, x + 1.2, y + 1.2, 9, M.stoneDark); box(c, x - 1.5, y - 1.5, x + 1.5, y + 1.5, 0.6, M.darkMetal, 9); });
-  const gE = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), M.hqSign); gE.position.copy(P(403.7, 572, 3.6)); gE.rotation.y = Math.PI / 2; gE.userData.keep = true; c.add(gE);
-  car(c, 375, 546, Math.PI / 2, 0x9aa3a8);
-  [[290.6, 533.4], [558.6, 561], [583, F(241) - 3]].forEach(([a, b]) => box(c, Q.x1, a, Q.x1 + 1.3, b, 2.6, M.hedge, 0.3));
-  // frontage: low stone wall + railing on the highway, the HQ monument sign on the front lawn
-  const A = [241.6, F(241.6) - 0.6], B = [402.4, F(402.4) - 0.6];
-  segBox(c, A, B, 1.1, 3, M.stone); segBox(c, A, B, 1.4, 0.4, M.stoneDark, 3); panel(c, A, B, 3.4, 3, M.railBlue);
-  for (let k = 0; k <= 16; k++) { const x = A[0] + (B[0] - A[0]) * k / 16, y = A[1] + (B[1] - A[1]) * k / 16; box(c, x - .6, y - .6, x + .6, y + .6, 6.6, M.stoneDark); }
-  const mc = [321, F(321) - 16], mon = new THREE.Mesh(new THREE.BoxGeometry(30, 7, 1.6), M.stoneDark); mon.position.copy(P(mc[0], mc[1], 3.5)); mon.rotation.y = ANG; mon.castShadow = true; mon.userData.keep = true; c.add(mon);
-  const ms = new THREE.Mesh(new THREE.PlaneGeometry(13, 6.5), M.hqSign); ms.position.copy(P(mc[0] + N[0] * 0.9, mc[1] + N[1] * 0.9, 3.6)); ms.rotation.y = FACE; ms.userData.keep = true; c.add(ms);
-  // west lawn: reflecting pool along the building, walk, pergola, benches; south lawn; trees
-  box(c, 276, 378, 284, 484, 0.5, M.stoneDark); box(c, 277, 379, 283, 483, 0.55, M.water); box(c, 284, 372, 286, 490, 0.6, M.wood);
-  slab(c, [[256, 290.6], [262, 290.6], [262, 534], [256, 534]], 0.36, M.slab);                         // v46: walk runs to the gate in the flour-yard wall slab(c, [[262, 428], [276, 428], [276, 434], [262, 434]], 0.36, M.slab);
-  [[246, 318], [264, 318], [246, 340], [264, 340]].forEach(([x, y]) => box(c, x - .3, y - .3, x + .3, y + .3, 9, M.wood, 0.3));
-  box(c, 244, 316, 266, 342, 0.5, M.wood, 9.3); for (let y = 317; y < 342; y += 2) box(c, 244, y - .15, 266, y + .15, 0.4, M.wood, 9.8);
-  [[266, 380], [266, 470], [251, 470]].forEach(([x, y]) => { box(c, x - .6, y - 2.5, x + .6, y + 2.5, 0.3, M.wood, 1.5); box(c, x - .6, y - 2.5, x - .4, y + 2.5, 1.3, M.wood, 1.8); });
-  [[268, 304, 272, 318], [268, 336, 272, 350]].forEach(([a, b, cc, d]) => box(c, a, b, cc, d, 0.9, M.flowers, 0.3, false));
-  trees(c, [[250, 584, 0.5, 0], [270, 596, 0.45, 0], [372, 612, 0.5, 0], [392, 590, 0.45, 0], [250, 300, 0.45, 0], [300, 300, 0.42, 0], [340, 300, 0.42, 0], [250, 400, 0.4, 0], [250, 500, 0.4, 0], [286, 520, 0.38, 0]], 29);
-  // service yard
-  box(c, 288, 356.5, 301, 365.5, 7, M.steelDark); box(c, 304, 356.5, 312, 365.5, 6, M.whitePaint); box(c, 315, 356.5, 323, 365.5, 6, M.whitePaint);
-  // parking: 20 bays under a shed (VIP + EV nearest the door), the apartment's own door opens onto the aisle
-  for (let i = 0; i <= 20; i++) { const y = 302 + i * 9.5; box(c, 382, y - .2, 402, y + .2, 0.05, M.whitePaint, 0.34, false); }
-  for (let i = 15; i < 20; i++) { const y = 302 + i * 9.5; box(c, 400.8, y + 4.2, 401.8, y + 5.6, 4.5, M.machineGreen, 0.34); }
-  const col = [0x111418, 0xffffff, 0x2b2f36, 0x9aa3a8, 0x1f2a44, 0xd8d4cc, 0x7a1f1f, 0x111418, 0xffffff];
-  [1, 2, 4, 7, 9, 12, 15, 16, 18].forEach((i, k) => car(c, 392, 302 + i * 9.5 + 4.75, -Math.PI / 2, col[k]));
+  slabR(c, Q, 0.3, M.grass);
+  // drop-off lane under the porte-cochère (x 312–338 × y 374–392), its mouth onto the front drive, the parking aisle
+  slab(c, [[294, 374], [358, 374], [358, 393], [294, 393]], 0.34, M.stone);
+  slab(c, [[294, 393], [308, 393], [308, 400], [294, 400]], 0.34, M.stone);
+  slab(c, [[358, 240], [382, 240], [382, 400], [358, 400]], 0.34, M.asphalt);                           // parking aisle (24 ft), open to the drive
+  arrows(c, [[301, 396, 'S'], [318, 383, 'E'], [345, 383, 'E'], [370, 390, 'N']], 0.36);
+  // planted strip between the lay-by and the drive: monument sign, three flags, flowers
+  slab(c, [[308, 393], [358, 393], [358, 399.6], [308, 399.6]], 0.4, M.grass);
+  box(c, 310, 395, 356, 398, 0.9, M.flowers, 0.4, false);
+  box(c, 322, 395.6, 348, 397.2, 7, M.stoneDark, 0.4);
+  const ms = new THREE.Mesh(new THREE.PlaneGeometry(13, 6), M.hqSign); ms.position.copy(P(335, 397.4, 4)); ms.rotation.y = Math.PI; ms.userData.keep = true; c.add(ms);
+  [[312, 396], [315.5, 396], [319, 396]].forEach(([x, y], i) => { cyl(c, x, y, 0.18, 26, M.fin, 0.4, 8); box(c, x - .05, y - 5.2, x + .05, y - .2, 3.2, [M.tarpGreen, M.whitePaint, M.trimRed][i], 21.5); });
+  [[294, 400.6], [308, 400.6], [358, 400.6], [382, 400.6]].forEach(([x, y]) => { box(c, x - 1.1, y - 1.1, x + 1.1, y + 1.1, 7, M.stoneDark); box(c, x - 1.4, y - 1.4, x + 1.4, y + 1.4, 0.5, M.darkMetal, 7); });
+  car(c, 325, 383.5, -Math.PI / 2, 0x111418);
+  // hedges: along the main road and along the drive west of the lay-by (gap at the walk)
+  box(c, Q.x1, Q.y1 + 0.6, Q.x1 + 1.3, 399, 2.6, M.hedge, 0.3);
+  [[Q.x1 + 1.3, 256], [262, 293]].forEach(([a, b]) => box(c, a, 397.8, b, 399.2, 2.6, M.hedge, 0.3));
+  // v56 (Saad): a tree line + hedge along the yard wall screens the mill from the offices (open only at the walk's gate)
+  [[Q.x1 + 1.5, 253.6], [264.4, 401]].forEach(([a, b]) => box(c, a, Q.y1 + 1.4, b, Q.y1 + 3.6, 3.2, M.hedge, 0.3));
+  const tl = []; for (let x = Q.x1 + 5; x < 401; x += 8.5) if (x < 251 || x > 267) tl.push([x, Q.y1 + 9, 0.42, 1]);
+  for (let x = Q.x1 + 9; x < 398; x += 17) if (x < 249 || x > 269) tl.push([x, Q.y1 + 14, 0.38, 0]);
+  trees(c, tl, 57);
+  // west lawn: walk from the flour yard's gate to the drive, reflecting pool along the building, pergola, benches; service yard
+  slab(c, [[256, Q.y1], [262, Q.y1], [262, 400], [256, 400]], 0.36, M.slab);
+  box(c, 276, 250, 284, 356, 0.5, M.stoneDark); box(c, 277, 251, 283, 355, 0.55, M.water); box(c, 284, 244, 286, 362, 0.6, M.wood);
+  [[246, 300], [264, 300], [246, 322], [264, 322]].forEach(([x, y]) => box(c, x - .3, y - .3, x + .3, y + .3, 9, M.wood, 0.3));
+  box(c, 244, 298, 266, 324, 0.5, M.wood, 9.3); for (let y = 299; y < 324; y += 2) box(c, 244, y - .15, 266, y + .15, 0.4, M.wood, 9.8);
+  [[266, 340], [266, 370], [251, 370]].forEach(([x, y]) => { box(c, x - .6, y - 2.5, x + .6, y + 2.5, 0.3, M.wood, 1.5); box(c, x - .6, y - 2.5, x - .4, y + 2.5, 1.3, M.wood, 1.8); });
+  [[268, 280, 272, 294], [268, 328, 272, 336]].forEach(([a, b, cc, d]) => box(c, a, b, cc, d, 0.9, M.flowers, 0.3, false));
+  slab(c, [[242, 240], [254, 240], [254, 262], [242, 262]], 0.34, M.concrete);                            // service yard (generator, chillers)
+  box(c, 243, 241, 253, 249, 7, M.steelDark); box(c, 243, 251, 253, 256, 6, M.whitePaint); box(c, 243, 257, 253, 261.5, 6, M.whitePaint);
+  trees(c, [[248, 280, 0.42, 0], [248, 388, 0.4, 0], [272, 390, 0.36, 0], [290, 246, 0.36, 0]], 29);
+  // parking: 16 bays under a shed (VIP + EV nearest the door), the apartment's own door opens onto the aisle
+  for (let i = 0; i <= 16; i++) { const y = 242 + i * 9.5; box(c, 382, y - .2, 402, y + .2, 0.05, M.whitePaint, 0.34, false); }
+  for (let i = 11; i < 16; i++) { const y = 242 + i * 9.5; box(c, 400.8, y + 4.2, 401.8, y + 5.6, 4.5, M.machineGreen, 0.34); }
+  const col = [0x111418, 0xffffff, 0x2b2f36, 0x9aa3a8, 0x1f2a44, 0xd8d4cc, 0x7a1f1f, 0x111418];
+  [1, 2, 4, 7, 9, 12, 13, 15].forEach((i, k) => car(c, 392, 242 + i * 9.5 + 4.75, -Math.PI / 2, col[k]));
   const sh = new THREE.Group(); sh.name = 'ultraParkingShed'; c.add(sh);
-  for (let y = 302; y <= 492; y += 19) { cyl(sh, 401.5, y, 0.35, 10, M.fin, 0.34, 10); strut(sh, [401.5, y, 9.9], [383, y, 9.2], 0.45, M.whitePaint); }
-  box(sh, 380.5, 300, 402.2, 494, 0.35, M.steelDark, 10.4);
-  person(c, 300, 520, 0.34, M.kurta2); person(c, 262, 380, 0.36, M.kurta3); person(c, 360, 470, 0.34);
-  // the building: Extended Land's, unchanged, turned 90° so the glass lantern + porte-cochère face the highway
-  const hw = new THREE.Group(); hw.name = 'ultraHqTurned'; hw.position.set(108, 0, -794); hw.rotation.y = -Math.PI / 2; c.add(hw);
+  for (let y = 242; y <= 394; y += 19) { cyl(sh, 401.5, y, 0.35, 10, M.fin, 0.34, 10); strut(sh, [401.5, y, 9.9], [383, y, 9.2], 0.45, M.whitePaint); }
+  box(sh, 380.5, 240, 402.2, 396, 0.35, M.steelDark, 10.4);
+  person(c, 300, 386, 0.34, M.kurta2); person(c, 262, 330, 0.36, M.kurta3); person(c, 360, 300, 0.34);
+  // the building: Extended Land's, unchanged, turned 90° so the glass lantern + porte-cochère face the front drive (y 240–366)
+  const hw = new THREE.Group(); hw.name = 'ultraHqTurned'; hw.position.set(108, 0, -666); hw.rotation.y = -Math.PI / 2; c.add(hw);
   const bd = hqBuilding(hw); bd.userData.info = HQ_CARD;
-  tag(c, { x1: Q.x1, y1: Q.y1, x2: Q.x2, y2: F(321) }, HQ_GROUNDS_CARD);
-  label(c, 'Drop-off · fountain · flags', 321, 540, 8, '', 2);
-  label(c, 'Parking shed · 20 bays', 392, 400, 13, '', 2);
-  label(c, 'Campus gate', 241, 546, 10, '', 2);
-  label(c, 'Gate from the flour road', 400, 546, 10, '', 2);
+  tag(c, { x1: Q.x1, y1: Q.y1, x2: Q.x2, y2: Q.y2 }, HQ_GROUNDS_CARD);
+  label(c, 'Drop-off · porte-cochère', 326, 383, 17, '', 2);
+  label(c, 'Parking shed · 16 bays', 392, 320, 13, '', 2);
 }
 
 // ---------- behind the flour mill: land kept free, staff flats (30 ft east), 5 houses + corner garden + guard post on the houses street ----------
 function backEast(u) {
   const be = new THREE.Group(); be.name = 'ultraBackEast'; u.add(be);
   const fr = new THREE.Group(); fr.name = 'ultraFree'; be.add(fr);
-  const FR = UL.free, cx = 338, cy = -116;
+  const FR = UL.free, cx = 296, cy = -150;                                                // v54: pitch moved west — the silos take the north-east corner
   slab(fr, rectPts(FR), 0.18, M.grass, -0.05);
   slab(fr, [[cx - 5, cy - 33], [cx + 5, cy - 33], [cx + 5, cy + 33], [cx - 5, cy + 33]], 0.22, M.straw, -0.02);
   [cy - 29, cy + 29].forEach(y => box(fr, cx - 6, y - .15, cx + 6, y + .15, 0.05, M.whitePaint, 0.2, false));
   [cy - 33, cy + 33].forEach(y => [-0.7, 0, 0.7].forEach(d => cyl(fr, cx + d, y, 0.08, 2.4, M.wood, 0.2, 6)));
-  for (let k = 0; k < 64; k++) { const a = k / 64 * Math.PI * 2; box(fr, cx + 84 * Math.cos(a) - .5, cy + 84 * Math.sin(a) - .5, cx + 84 * Math.cos(a) + .5, cy + 84 * Math.sin(a) + .5, 0.25, M.whitePaint, 0.13, false); }
-  const tl = []; for (let x = 248; x < 434; x += 26) { tl.push([x, -14, 0.5, 0]); tl.push([x + 9, -219, 0.45, 0]); } tl.push([430, -80, 0.45, 0], [430, -150, 0.45, 0]);
+  for (let k = 0; k < 56; k++) { const a = k / 56 * Math.PI * 2; box(fr, cx + 52 * Math.cos(a) - .5, cy + 52 * Math.sin(a) - .5, cx + 52 * Math.cos(a) + .5, cy + 52 * Math.sin(a) + .5, 0.25, M.whitePaint, 0.13, false); }
+  const tl = []; for (let x = 248; x < 434; x += 26) { if (x < 340) tl.push([x, -14, 0.5, 0]); tl.push([x + 9, -219, 0.45, 0]); } tl.push([430, -150, 0.45, 0], [380, -130, 0.45, 0]);
   trees(fr, tl, 81);
-  [[300, -20], [360, -20], [300, -212], [380, -212]].forEach(([x, y]) => { box(fr, x - 3, y - .6, x + 3, y + .6, 0.3, M.wood, 1.4); box(fr, x - 3, y + .4, x + 3, y + .6, 1.4, M.wood, 1.7); });
+  [[300, -20], [300, -212], [380, -212]].forEach(([x, y]) => { box(fr, x - 3, y - .6, x + 3, y + .6, 0.3, M.wood, 1.4); box(fr, x - 3, y + .4, x + 3, y + .6, 1.4, M.wood, 1.7); });
   person(fr, cx, cy + 20, 0.2, M.kurta2); person(fr, cx + 2, cy - 30, 0.2); person(fr, cx + 30, cy + 40, 0.2, M.kurta3);
-  freeZone(fr, { x1: FR.x1 + 2, y1: FR.y1 + 2, x2: FR.x2 - 2, y2: FR.y2 - 2 }, 'Kept free · flour expansion, more drying or a sports ground');
+  freeZone(fr, { x1: FR.x1 + 2, y1: FR.y1 + 2, x2: 348, y2: FR.y2 - 2 }, 'Kept free · flour expansion, more drying or a sports ground');
   tag(fr, FR, FREE_CARD);
   // staff flats + courtyard (between the wall behind the free land and the houses' back wall)
   const fl = new THREE.Group(); fl.name = 'ultraFlatsCourt'; be.add(fl);
@@ -640,24 +663,24 @@ function backEast(u) {
 // cards
 const LAND_CARD = {
   name: 'Super Ultra Extended Land · Option A (three gates)', status: 'review', size: '440 ft wide · ≈1,140–1,260 ft from the highway to the back wall', area: '≈526,500 sq ft ≈ 12.1 acres (≈97 kanal) in all · ≈342,000 sq ft ≈ 7.85 acres of it to buy', round: 43,
-  notes: 'v53 (Saad): renamed Super Ultra Extended Land — “Ultra Extended Land” is now the same layout on Extended Land’s land behind. v43 (Saad): Option A of the 2D study, chosen, with the main gate moved east so the main road runs straight from the highway to the houses street, the silos set 2 × 2 so they stay clear of it, the head office the same size as in Extended Land and every road at least 24 ft. The land: today’s compound, the fields east of the main road up to the highway (the front piece, ≈74,400 sq ft) and all the land behind (as Super Extended Land, ≈267,500 sq ft). Fixed: the flour mill, the paddy store and the saila plant; everything else is laid out again. Three highway gates, split by product: rice (west), people (middle), flour (east). Rice: gate yard with waiting lanes and two weighbridges → the 24 ft rice spine past the paddy store, the paddy godown, the saila and the boiler → the rice hub behind the hall (the drying floor on a one-way loop); rice trucks load at the hall’s east and north docks. v45 (Saad): as in Extended and Super Extended Land, the paddy godown (one, ≈2,800 t) stands where the drying yard was and all the drying is on the hub’s floor behind (≈37,900 sq ft, the old godown’s strip too), which keeps the front clean; and the roundabout (chowk) at the end of the main road by the houses street (v48: centred on the main road, as in the other lands), with the wall along the main road opened round it. v48: the house by the roundabout is a corner garden (5 houses). Flour: a 36 ft road down the east edge with two weighbridges → the yard with the 2 × 2 silos, intake pit and waiting bays → the north apron → out. People: the main road to the head office on the highway, the mosque, the rice office, the staff flats, 5 houses (v48) and the farms; no truck uses it and a 9 ft wall keeps the rice side apart. Also: 8 shops on the highway with their own forecourt, a solar farm (≈690 kWp since v48) with hens behind the rice hub, the smart farms south of the houses street (as Super Extended Land), and ≈43,000 sq ft behind the flour mill kept free.',
+  notes: 'v54 (Saad): the front between the rice gate yard and the flour road is the highway block — empty or one of seven designs made for it (v55: pump, trade centre, karahi house and their combinations, each with a mosque; v57: redrawn from Saad’s Gemini layouts), chosen under Front zone ▸ Highway block (its build cost is on the design’s own card); the main gate, the 8 shops, the mosque and the drivers’ rest area went with it. Cars come in by a car gate beside the rice gate (or the flour gate) and use a 24 ft front drive along the block’s back to the main road, the head office (moved south, facing the drive) and the flour road. The silos stand behind the flour mill, filled by a belt from an intake pit in the flour yard, which now holds 4 truck bays (v56), a truckers’ rest and the gate house with the wheat QC lab. v53 (Saad): renamed Super Ultra Extended Land — “Ultra Extended Land” is now the same layout on Extended Land’s land behind. v43 (Saad): Option A of the 2D study, chosen, with the main gate moved east so the main road runs straight from the highway to the houses street, the silos set 2 × 2 so they stay clear of it, the head office the same size as in Extended Land and every road at least 24 ft. The land: today’s compound, the fields east of the main road up to the highway (the front piece, ≈74,400 sq ft) and all the land behind (as Super Extended Land, ≈267,500 sq ft). Fixed: the flour mill, the paddy store and the saila plant; everything else is laid out again. Three highway gates, split by product: rice (west), people (middle), flour (east). Rice: gate yard with waiting lanes and two weighbridges → the 24 ft rice spine past the paddy store, the paddy godown, the saila and the boiler → the rice hub behind the hall (the drying floor on a one-way loop); rice trucks load at the hall’s east and north docks. v45 (Saad): as in Extended and Super Extended Land, the paddy godown (one; v57: ≈2,100 t, with 24 ft truck lanes round it) stands where the drying yard was and all the drying is on the hub’s floor behind (≈37,900 sq ft, the old godown’s strip too), which keeps the front clean; and the roundabout (chowk) at the end of the main road by the houses street (v48: centred on the main road, as in the other lands), with the wall along the main road opened round it. v48: the house by the roundabout is a corner garden (5 houses). Flour: a 36 ft road down the east edge with two weighbridges → the yard with the 2 × 2 silos, intake pit and waiting bays → the north apron → out. People: the main road to the head office on the highway, the mosque, the rice office, the staff flats, 5 houses (v48) and the farms; no truck uses it and a 9 ft wall keeps the rice side apart. Also: 8 shops on the highway with their own forecourt, a solar farm (≈690 kWp since v48) with hens behind the rice hub, the smart farms south of the houses street (as Super Extended Land), and ≈43,000 sq ft behind the flour mill kept free.',
   finance: {
     rows: [
       ['Land to buy (FBR 2024 residential rate, Rs 634–846 per sq ft)', 'Rs 21.7–28.9 cr for ≈342,000 sq ft · the front piece is on the highway and may be valued higher (commercial); get local quotes'],
-      ['Build cost (all of it, over several years)', '≈ Rs 55–83 cr, plus the land'],
-      ['— roads + truck yards ≈120,000 sq ft of new concrete @ Rs 300–550', 'Rs 3.6–6.6 cr'],
-      ['— walls ≈4,200 ft new @ Rs 6,000–9,000 per ft (boundary, the wall along the main road, flour yard + head office)', 'Rs 2.5–3.8 cr'],
-      ['— main gate moved east', 'Rs 0.15–0.3 cr'],
+      ['Build cost (all of it, over several years)', '≈ Rs 51.3–77.8 cr (v57), plus the land and whatever stands in the highway block'],
+      ['— roads + truck yards ≈128,000 sq ft of new concrete @ Rs 300–550 (v54: + the front drive and car lane; v57: the godown’s apron squared off)', 'Rs 3.8–7 cr'],
+      ['— walls ≈4,600 ft new @ Rs 6,000–9,000 per ft (boundary, the walls along the main road + the front drive, flour yard, head office, highway block)', 'Rs 2.75–4.15 cr'],
+      ['— car gate + car lane beside the rice gate, front drive (v54; paving in roads)', 'Rs 0.12–0.25 cr'],
       ['— rice gate yard: gate, 2 weighbridges (one moved, one new), cabin island, waiting lanes, paddy purchase office', 'Rs 1.0–1.6 cr'],
       ['— flour gate + road: 2 new weighbridges, gate house + wheat QC lab, guard booth', 'Rs 1.2–2.0 cr'],
-      ['— 8 shops (G+1) + forecourt', 'Rs 2.2–3.2 cr'],
-      ['— mosque + drivers’ rest area', 'Rs 0.8–1.4 cr'],
-      ['— paddy godown ≈2,800 t where the drying yard was, with its belt to the paddy store (v45)', 'Rs 5.05–7.4 cr'],
+      ['— highway block (v54)', 'empty: nothing to build · otherwise the chosen option’s card'],
+      ['— paddy godown ≈2,100 t where the drying yard was, with its belt to the paddy store (v45; v57: 104 × 163 ft, 24 ft truck lanes round it)', 'Rs 3.8–5.55 cr'],
       ['— drying floor 158 × 240 ft (all the drying, v45) + tipping pit + belt to the saila', 'Rs 1.3–2.4 cr'],
       ['— roundabout (chowk) at the end of the main road (v45)', 'Rs 0.12–0.25 cr'],
-      ['— wheat silos 2 × 2 + intake + galleries + bridge conveyor', 'Rs 5–8 cr'],
+      ['— wheat silos 2 × 2 behind the mill + intake pit + ≈220 ft belt over the mill + bridge (v54)', 'Rs 5.3–8.6 cr'],
       ['— head office + family apartment (Extended Land’s building)', 'Rs 17–25 cr'],
-      ['— head office grounds (forecourt, parking shed, lawns, highway frontage)', 'Rs 0.8–1.4 cr'],
+      ['— head office grounds (drop-off lay-by, parking shed, lawns, tree line; v54–v56)', 'Rs 0.65–1.1 cr'],
+      ['— truckers’ rest in the flour yard (v54)', 'Rs 0.08–0.15 cr'],
       ['— staff flats + courtyard', 'Rs 3.6–4.65 cr'],
       ['— 5 houses + corner garden + guard post (v48)', 'Rs 3.7–5.15 cr'],
       ['— solar farm ≈690 kWp + hens', 'Rs 4.95–6.5 cr'],
@@ -665,36 +688,40 @@ const LAND_CARD = {
       ['— land kept free (grass, pitch, trees)', 'Rs 0.05–0.1 cr'],
       ['— office car parks: rice 4 bays + flour 4 bays (v50)', 'Rs 0.07–0.13 cr'],
       ['Compared with Ultra Extended Land (v53)', '≈ 2.2 acres more land behind (≈ Rs 6–8 cr at the residential rate) and ≈ Rs 6–8.5 cr more to build: the solar farm + hens, a drying floor ≈11,800 sq ft bigger, the smart farms south of the houses street instead of on the rice side'],
-      ['Compared with Super Extended Land', '≈ 1.7 acres more land (the front piece) and ≈ Rs 6–10 cr more to build; 3 highway gates instead of 1 (+ the back gate), 4 weighbridges, no truck on the people’s road, shops on the highway, ≈60 kWp more solar, one house fewer'],
-      ['Returns that can be counted', 'solar ≈ Rs 2.4–3.3 cr/yr if the mills use the power by day · shops ≈ Rs 0.25–0.45 cr/yr rent · smart farms ≈ Rs 0.25–0.55 cr/yr · eggs · storage lets you buy at harvest prices'],
+      ['Compared with Super Extended Land', '≈ 1.7 acres more land (the front piece) and ≈ Rs 4.8–8.2 cr more to build; a paddy godown ≈700 t smaller (v57: 24 ft truck lanes round it); 3 highway gates instead of 1 (+ the back gate), 4 weighbridges, no truck on the people’s road, shops on the highway, ≈60 kWp more solar, one house fewer'],
+      ['Returns that can be counted', 'solar ≈ Rs 2.4–3.3 cr/yr if the mills use the power by day · smart farms ≈ Rs 0.25–0.55 cr/yr · eggs · storage lets you buy at harvest prices · the highway block’s option (see its card)'],
     ],
     note: NOTE + ' The rice mill hall and the rice office are the plan’s, only moved (10.6 ft and ≈38 ft east), so no extra cost is counted for them. Phase it: land + walls + the three gates first, then the drying floor + godown before a paddy season, the silos, the head office.',
   },
 };
 const WALLS_CARD = {
   name: 'Walls · Ultra + Super Ultra Extended Land', status: 'infra', size: '≈4,200 ft new 9 ft brick wall (Super Ultra) · ≈3,770 ft (Ultra) + a low wall with railing on the head office frontage', round: 53,
-  notes: 'A 9 ft brick wall with pilasters right round the land (v53: Ultra Extended Land’s back wall is on the red line, y −394, as in Extended Land; Super Ultra’s 214 ft further south), with three gates on the highway (rice, main, flour) and the existing houses + farms gate on the east. v53, Ultra: the wall along the main road runs on south past the rice hub (gate at the hub’s south lane, 24 ft, about 140 ft north of the roundabout) and the smart farm (a 10 ft farm gate at its road) to the roundabout, where a fence round its west side closes the farm off. Inside, in Super Ultra, a 9 ft wall along the west side of the main road keeps rice trucks and people apart from the roundabout to the paddy godown (v51: none south of the roundabout, between the smart farm and the solar farm, which has its own fence; a 24 ft sliding gate into the rice hub’s south lane just north of the roundabout), open along the rice office’s front (v46; was a door) (v45: it opens round the roundabout at the south end of the main road, where the solar farm’s fence takes over); past the mosque and the shops it drops to a low wall with a railing, with the mosque’s gateway open to the main road. The flour yard is walled off from the main road (v46: open beside the mill’s north apron — v50: the flour office’s car park, bollards to the yard) and the head office (v46: one pedestrian gate to the head office’s walk; and a gate from the flour road into the head office forecourt); a 3 ft kerb wall runs along the flour road, open where trucks turn into the yard. The shops’ forecourt is open to the highway.',
+  notes: 'A 9 ft brick wall with pilasters right round the land (v53: Ultra Extended Land’s back wall is on the red line, y −394, as in Extended Land; Super Ultra’s 214 ft further south), with three gates on the highway (rice, main, flour) and the existing houses + farms gate on the east. v53, Ultra: the wall along the main road runs on south past the rice hub (gate at the hub’s south lane, 24 ft, about 140 ft north of the roundabout) and the smart farm (a 10 ft farm gate at its road) to the roundabout, where a fence round its west side closes the farm off. v54: no main gate — walls round the highway block (9 ft; on the highway only where nothing stands), a 9 ft wall between the godown’s apron and the front drive, and a low wall + railing between the rice gate’s waiting lane and the car lane. Inside, in Super Ultra, a 9 ft wall along the west side of the main road keeps rice trucks and people apart from the roundabout to the paddy godown (v51: none south of the roundabout, between the smart farm and the solar farm, which has its own fence; a 24 ft sliding gate into the rice hub’s south lane just north of the roundabout), open along the rice office’s front (v46; was a door) (v45: it opens round the roundabout at the south end of the main road, where the solar farm’s fence takes over); The flour yard is walled off from the main road (v46: open beside the mill’s north apron — v50: the flour office’s car park, bollards to the yard) and the head office (v46: one pedestrian gate to the head office’s walk; and a gate from the flour road into the head office forecourt); a 3 ft kerb wall runs along the flour road, open where trucks turn into the yard. The shops’ forecourt is open to the highway.',
   finance: { rows: [['Build cost', 'Rs 2.5–3.8 cr Super Ultra · Rs 2.25–3.4 cr Ultra (in the land cards)'], ['— ≈4,200 ft (Super Ultra) or ≈3,770 ft (Ultra) of 9 ft wall @ Rs 6,000–9,000 per ft', 'Rs 2.5–3.8 cr · Rs 2.25–3.4 cr'], ['— head office frontage: low stone wall + railing ≈165 ft', 'in the head office grounds']], note: NOTE } };
-const MAIN_GATE_CARD = {
-  name: 'Main gate (people) · moved east', status: 'new', size: '24 ft clear between the pillars (x 214–238)', round: 43,
-  notes: 'v43 (Saad): moved from x 195–220 to x 214–238, so the main road runs dead straight from the highway to the houses street. Only people use it: staff, visitors, the head office, the family, the mosque, the rice office, the flats and houses, the farms. Same gate as before: 19 ft pillars, arch beam with the name board, open steel leaves, a boom barrier and a guard room just inside (on the head office lawn, window onto the road), a CCTV/light pole and a painted speed breaker.',
-  finance: { rows: [['Build cost', 'Rs 0.15–0.3 cr'], ['— pillars, beam, name board, leaves, boom, guard room, apron to the road', 'Rs 0.15–0.3 cr']], note: NOTE } };
+const CAR_GATE_CARD = {
+  name: 'Car gate (beside the rice gate) · Ultra lands', status: 'new', size: '23 ft clear between the pillars (x 98.4–121.6) · car lane 24 ft', round: 54,
+  notes: 'v54 (Saad): the rice gate extended east as a second gate for cars, not trucks — staff, visitors, the family, farmers’ cars. It replaces the main gate, which stood in what is now the highway block. A 24 ft two-way car lane runs from it down the rice gate yard’s east side (behind a low wall + railing, so cars never mix with the waiting trucks) to the front drive. Pillars, beam and name board like the rice gate’s, a boom just inside; the rice gate’s guard covers both. Cars can also come in by the flour gate and turn onto the front drive at its east end. Guess: the yard keeps one waiting lane next to the scale lane (≈3 trucks or ≈5 trolleys inside the walls, was ≈5 or ≈8).',
+  finance: { rows: [['Build cost', 'Rs 0.12–0.25 cr'], ['— pillars, beam, name board, boom, apron', 'Rs 0.08–0.15 cr'], ['— low wall + railing along the waiting lane', 'Rs 0.04–0.1 cr'], ['— lane paving', 'in “roads + truck yards” on the land card']], note: NOTE } };
+const FRONT_DRIVE_CARD = {
+  name: 'Front drive (cars) · Ultra lands', status: 'infra', size: '24 ft × 305 ft (y 400–424, x 98–403) + 5 ft footpath on the block side', round: 54,
+  notes: 'v54 (Saad): the cars’ road along the back of the highway block, from the car lane past the main road’s top end and the head office’s front to a gate onto the flour road. The head office’s entrances are on it: the drop-off lay-by under the porte-cochère and the parking aisle. Two-way, keep left. At its west end a 9 ft wall keeps the godown’s apron (rice side) apart; on its north side the highway block’s back wall.',
+  finance: { rows: [['Build cost', 'in “roads + truck yards” on the land card (≈7,300 sq ft drive + ≈3,800 sq ft car lane)']], note: NOTE } };
+const BLOCK_CARD = {
+  name: 'Highway block · Ultra lands', status: 'review', size: '≈280 ft wide (x 122.6–402.4) · ≈290 ft of highway frontage · ≈130–210 ft deep', area: '≈47,600 sq ft ≈ 1.09 acres (≈8.75 kanal)', round: 57,
+  notes: 'v54 (Saad): the front piece between the car gate and the flour road, walled off from the mill: its own frontage on the highway, a wall along the front drive behind it. v55 (Saad): seven designs made for this block, each filling all of it, chosen under Front zone ▸ Highway block — 1 petrol pump · 2 trade centre · 3 karahi house · 4 pump + trade centre · 5 pump + karahi house · 6 trade centre + karahi house · 7 all three — or nothing. v57 (Saad): the seven redrawn from his Gemini layouts (made on a screenshot of this block) and checked at real sizes: the buildings, mosque, canopies and car parks where Gemini put them, with 9 × 18 ft bays and full aisles, the dispensers under the canopies, the mosque square to the plot (mihrab on the west wall) with a gate or walk from the front drive, and the traffic coming in at the east opening and leaving at the west (or one two-way gate). Car bays: 1 pump 10 (v59: big canopy, exit at the far west) · 2 trade centre 47 · 3 karahi house 42 · 4 pump + trade centre 25 (+6 at the mart) · 5 pump + karahi 36 · 6 trade centre + karahi 19 (short) · 7 all three 27. Each design’s card has its cost and returns.',
+  finance: { rows: [['Build cost', 'empty: nothing (its walls are in the land card) · otherwise on the design’s own card'], ['Land', 'part of the front piece (on the highway; may be valued higher, commercial)']], note: NOTE } };
 const MAIN_ROAD_CARD = {
-  name: 'Main road (people only) · Ultra Extended Land', status: 'infra', size: '24 ft × ≈950 ft, straight (x 214–238) + the houses street 24 ft × 202 ft', round: 43,
-  notes: 'Straight from the main gate to the houses street, where it ends in the roundabout (v51: a sliding gate into the rice hub just north of it — v53: in Ultra Extended Land ≈140 ft north, where the hub’s shorter loop has its south lane, with a 10 ft gate to the rice-side smart farm’s road between — so tractor-trolleys from the villages can come in by the houses + farms gate and the roundabout straight to the drying floor; the only stretch a rice vehicle uses) (v45, as in Extended Land) and the houses street goes east to the houses + farms gate (south of it: the smart farms in Super Ultra, a green belt in Ultra). No trucks: paddy, rice, wheat and flour each have their own gate and road. Along it: the campus gate of the head office, the mosque’s gateway, the rice office’s open front (v46), the flour office’s car park on the mill’s north apron (v46/v50), the flour mill’s office annex, the free land, the flats’ courtyard gate and the houses. Street lights every 80 ft, 5 ft footpaths on both sides of the houses street. The flour mill’s packing hall has two west doors onto this road: in Ultra they are for people and forklifts only (flour leaves by the north docks).',
+  name: 'Main road (people only) · Ultra lands', status: 'infra', size: '24 ft × ≈760 ft, straight (x 214–238) + the houses street 24 ft × 202 ft', round: 54,
+  notes: 'v54 (Saad): no gate on the highway any more — it starts at the front drive (cars come in by the car gate or the flour gate). Straight from there to the houses street, where it ends in the roundabout (v51: a sliding gate into the rice hub just north of it — v53: in Ultra Extended Land ≈140 ft north, where the hub’s shorter loop has its south lane, with a 10 ft gate to the rice-side smart farm’s road between — so tractor-trolleys from the villages can come in by the houses + farms gate and the roundabout straight to the drying floor; the only stretch a rice vehicle uses) (v45, as in Extended Land) and the houses street goes east to the houses + farms gate (south of it: the smart farms in Super Ultra, a green belt in Ultra). No trucks: paddy, rice, wheat and flour each have their own gate and road. Along it: the head office’s west lawn, the rice office’s open front (v46), the flour office’s car park on the mill’s north apron (v46/v50), the flour mill’s office annex, the free land, the flats’ courtyard gate and the houses. Street lights every 80 ft, 5 ft footpaths on both sides of the houses street. The flour mill’s packing hall has two west doors onto this road: in Ultra they are for people and forklifts only (flour leaves by the north docks).',
   finance: { rows: [['Build cost', 'in “roads + truck yards” on the land card']], note: NOTE } };
 const RICE_GATE_CARD = {
-  name: 'Rice gate yard · paddy in, rice out', status: 'new', size: 'Gate 36 ft · yard ≈110 × 135 ft', round: 43,
-  notes: 'The rice mill’s own gate on the highway (x 44.6–80.6). In: trucks and tractor-trolleys turn left inside the gate into three waiting lanes (≈5 trucks or ≈8 trolleys inside the walls), are called one at a time onto the in-scale, sampled by the probe, and turn onto the rice spine. Out: up the spine’s west half, over the out-scale, out of the gate. The weighbridge cabin stands on an island between the two scales with windows onto both; traffic lights and booms at both scales. West of the spine: the paddy purchase office (farmers’ counter, cash, washrooms) with a shade tree and charpais, and the gate guard’s booth. Drivers walk across to the rest area and the mosque.',
-  finance: { rows: [['Build cost', 'Rs 1.0–1.6 cr'], ['— gate, booms, lights, guard booth, apron', 'Rs 0.1–0.2 cr'], ['— 2 pit weighbridges (move the existing one + 1 new 80 t) + cabin island', 'Rs 0.5–0.75 cr'], ['— waiting lanes + yard paving ≈9,000 sq ft', 'Rs 0.27–0.5 cr'], ['— paddy purchase office ≈1,150 sq ft', 'Rs 0.13–0.2 cr']], note: NOTE } };
+  name: 'Rice gate yard · paddy in, rice out', status: 'new', size: 'Gate 36 ft · yard ≈98 × 135 ft', round: 43,
+  notes: 'The rice mill’s own gate on the highway (x 44.6–80.6). In: trucks and tractor-trolleys turn left inside the gate into the scale lane and a waiting lane (v54: ≈3 trucks or ≈5 trolleys inside the walls; was three lanes, ≈5 or ≈8 — the car lane took the east one), are called one at a time onto the in-scale, sampled by the probe, and turn onto the rice spine. Out: up the spine’s west half, over the out-scale, out of the gate. The weighbridge cabin stands on an island between the two scales with windows onto both; traffic lights and booms at both scales. West of the spine: the paddy purchase office (farmers’ counter, cash, washrooms) with a shade tree and charpais, and the gate guard’s booth (v54: the car gate next door is his too).',
+  finance: { rows: [['Build cost', 'Rs 1.0–1.6 cr'], ['— gate, booms, lights, guard booth, apron', 'Rs 0.1–0.2 cr'], ['— 2 pit weighbridges (move the existing one + 1 new 80 t) + cabin island', 'Rs 0.5–0.75 cr'], ['— waiting lane + yard paving ≈7,500 sq ft', 'Rs 0.23–0.41 cr'], ['— paddy purchase office ≈1,150 sq ft', 'Rs 0.13–0.2 cr']], note: NOTE } };
 const SPINE_CARD = {
   name: 'Rice spine (two-way, 24 ft)', status: 'infra', size: '24 ft × ≈570 ft (x 44.6–68.6), from the rice gate to the rice hub', round: 43,
   notes: 'The rice side’s one road, past every rice stop in order: the paddy store’s five doors (trucks unload from the northbound lane), the paddy godown (v45, where the drying yard was: trucks stand on its apron by the west doors), the saila plant, the hall’s intake and the boiler, then into the rice hub and its drying floor. Traffic keeps left: southbound on the east half, northbound on the west half. The belt galleries from the saila bins (27 ft) and the husk belt (17 ft) cross over it; the paddy belt from the drying floor runs along its west edge at 25 ft, and the godown’s belt crosses it at ≈18 ft into the paddy store.',
   finance: { rows: [['Build cost', 'in “roads + truck yards” on the land card']], note: NOTE } };
-const SHOPS_CARD = {
-  name: 'Shops on the highway · 8 (G+1)', status: 'new', size: '8 shops ≈ 11 × 24 ft, ≈88 ft of frontage · forecourt ≈30 ft deep', area: '≈4,200 sq ft built (2 floors)', round: 43,
-  notes: 'Between the rice gate and the main gate (v43: ≈100 ft of frontage, more than the ≈85 ft in the 2D sketch, because the main gate moved east). Ground-floor shops with roller shutters and canopies (tyres, lubricants, a dhaba / karahi, your own rice + flour counter), first-floor stores or offices. Their own forecourt for parking, open to the highway, so customers never come inside the compound; the wall behind them closes them off from the mosque and the gate yard.',
-  finance: { rows: [['Build cost', 'Rs 2.2–3.2 cr'], ['— shops ≈4,200 sq ft @ Rs 5,000–7,000', 'Rs 2.1–2.95 cr'], ['— forecourt ≈4,000 sq ft paving', 'Rs 0.12–0.22 cr'], ['Rent (estimate)', '≈ Rs 25,000–45,000 a month each → ≈ Rs 0.25–0.45 cr a year']], note: NOTE } };
 const RICE_LANES_CARD = {
   name: 'Rice despatch lanes (east lane + truck strip)', status: 'infra', size: 'East lane 24 ft · truck strip 30 ft · open yard ≈81 × 45 ft', round: 43,
   notes: 'Rice trucks come in empty at the rice gate, weigh in, go down the spine and east along the hub’s north lane, then north up the east lane beside the hall, side-loading at its four east docks, west along the truck strip past the four north docks (two added in v43), and up the spine to the out-scale. One-way all round, so nobody reverses. The open yard west of the rice office keeps the access to the saila plant.',
@@ -708,10 +735,14 @@ const HUB_CARD = {
   notes: 'Behind the hall. Trolleys and trucks of wet paddy come down the spine, east along the north lane and south down the east lane, tipping onto the drying floor from any side, then west along the south lane and north up the west lane, back to the spine. Clockwise, as traffic keeps left. v51: a sliding gate at the south lane’s east end opens onto the main road by the roundabout (tractor-trolleys from the villages by the houses + farms gate). v45: the godown that stood here has moved to the front (where the drying yard was), so the loop runs round the drying floor only; dried paddy goes up the belt to the saila, or is bagged and trucked up the spine to the godown.',
   finance: { rows: [['Build cost', 'in “roads + truck yards” on the land card']], note: NOTE } };
 const GODOWN_CARD = {
-  name: 'Paddy godown · ≈2,800 t (where the drying yard was) · Ultra Extended Land', status: 'new', size: '116 × 196 ft · 24 ft eaves · clear span', area: '≈22,700 sq ft', round: 45,
-  notes: 'v45 (Saad): one godown, as in Extended and Super Extended Land, on the old drying yard so the front stays clean — the v43 godown in the rice hub (≈2,900 t) is gone and all the drying is on the hub’s floor. Same building as the other two lands, set 20 ft further east (x 88–204) because the rice spine runs along its west side: four doors on the west, where trucks stand on the old yard’s concrete beside the spine, and one at each end; none on the east (the wall and the people’s road). Bags in two lines each side of a central forklift aisle. A bag-tipping hopper in the south-west corner feeds an enclosed belt over the spine at ≈18 ft into the paddy store’s intake, and on to the saila.',
-  storage: { capacity: '≈ 2,600–2,900 t of bags', rows: [['Capacity', '≈ 2,600–2,900 t of bagged paddy'], ['Bags', '≈ 65,000–72,000 × 40 kg'], ['With the paddy store', '≈ 3,500–3,800 t of paddy on site']] },
-  finance: { rows: [['Build cost', 'Rs 5.05–7.4 cr'], ['— PEB shed ≈22,700 sq ft @ Rs 2,000–2,900 incl. floor, doors, lights', 'Rs 4.55–6.6 cr'], ['— hopper + belt over the spine into the paddy store', 'Rs 0.1–0.2 cr'], ['— fire hydrants, fumigation sheets, pallets', 'Rs 0.4–0.6 cr']], note: NOTE } };
+  name: 'Paddy godown · ≈2,100 t (where the drying yard was) · Ultra + Super Ultra Extended Land', status: 'new', size: '104 × 163 ft · 24 ft eaves · clear span', area: '≈17,000 sq ft', round: 57,
+  notes: 'v57 (Saad): “for the main godown … the bottom and left sides should have enough space for a truck to pass (so you may need to shorten the godown)”, then “actually all sides”. So it is 12 ft narrower and 33 ft shorter than before (was 116 × 196 ft, ≈2,800 t), and a truck can now drive right round it: a 24 ft lane on the north (along the wall to the front drive), the east (along the wall to the people’s road) and the south (beside the rice office), one-way clockwise — in off the spine or straight from the in-scale, east, south, west and back onto the spine. On the west, trucks stand at the doors on a ≈16 ft apron beside the 24 ft spine, which carries the passing traffic. With a lane 24 ft wide a truck can stand at an end door and another still pass. v45 (Saad): one godown, as in Extended and Super Extended Land, on the old drying yard so the front stays clean — all the drying is on the hub’s floor. Three doors on the west (were four), one at each end; none on the east. Bags in two lines each side of a central forklift aisle (17 ft). A bag-tipping hopper in the south-west corner feeds an enclosed belt over the spine at ≈18 ft into the paddy store’s intake, and on to the saila. Extended and Super Extended Land keep the 116 × 196 ft godown: the drying loop’s lanes (≈22–25 ft) and the main road already run round all four of its sides.',
+  storage: { capacity: '≈ 1,950–2,150 t of bags', rows: [['Capacity', '≈ 1,950–2,150 t of bagged paddy (≈0.115–0.128 t per sq ft, as the other lands’ godown)'], ['Bags', '≈ 49,000–54,000 × 40 kg'], ['With the paddy store', '≈ 2,850–3,050 t of paddy on site'], ['Compared with before (v56)', '≈ 650–750 t less (was 116 × 196 ft, ≈2,600–2,900 t); room round it instead']] },
+  finance: { rows: [['Build cost', 'Rs 3.8–5.55 cr (was Rs 5.05–7.4 cr)'], ['— PEB shed ≈17,000 sq ft @ Rs 2,000–2,900 incl. floor, doors, lights', 'Rs 3.4–4.9 cr'], ['— hopper + belt over the spine into the paddy store', 'Rs 0.1–0.2 cr'], ['— fire hydrants, fumigation sheets, pallets', 'Rs 0.3–0.45 cr']], note: NOTE } };
+const GODOWN_LANES_CARD = {
+  name: 'Truck lanes round the paddy godown · Ultra + Super Ultra', status: 'new', size: '24 ft on the north, east and south · ≈16 ft apron + the 24 ft spine on the west', area: '≈13,500 sq ft of lanes (the old yard’s concrete, squared off to the walls)', round: 57,
+  notes: 'v57 (Saad): every side of the godown has room for a truck to pass. One-way, clockwise: trucks turn off the spine (or come straight on from the in-scale) into the north lane, run east along the godown’s north end, south down the east side between the godown and the wall to the people’s road, and west along the south end beside the rice office, back onto the spine. 24 ft wide, so a truck standing at an end door leaves ≈15 ft for another to pass. On the west the ≈16 ft apron is for trucks standing at the three doors; the spine beside it carries the passing traffic. The apron is now square and runs out to the walls (it had rounded corners and stopped ≈3 ft short), so the corners are as wide as the lanes.',
+  finance: { rows: [['Build cost', 'in “roads + truck yards” on the land card (the old yard’s concrete; ≈1,250 sq ft more)']], note: NOTE } };
 const DRY_CARD = {
   name: 'Drying floor · all the drying (rice hub) · Super Ultra', status: 'new', size: '158 × 240 ft', area: '≈37,900 sq ft', round: 45,
   notes: 'v45 (Saad): all the drying, as in Extended and Super Extended Land — the floor takes the strip of the v43 godown (moved to the front, where the drying yard was). Concrete, drains on both long edges, inside the hub’s one-way loop, so trolleys tip from every side. Dried paddy goes into the tipping pit at the north-west corner and up the belt straight to the saila, or is bagged and trucked up the spine to the godown. ≈37,900 sq ft against ≈41,700 before (yard + floor).',
@@ -731,28 +762,32 @@ const ROUND_CARD = {
   finance: { rows: [['Build cost', 'Rs 0.12–0.25 cr'], ['— paving ≈3,200 sq ft @ Rs 300–550', 'Rs 0.1–0.18 cr'], ['— kerbs, island, fountain + pump, flowers, 2 lights', 'Rs 0.02–0.06 cr']], note: NOTE } };
 const FLOUR_ROAD_CARD = {
   name: 'Flour gate + flour road + weighbridges', status: 'new', size: 'Gate 30 ft · road 36 ft × ≈545 ft (x 404–440)', round: 43,
-  notes: 'The flour mill’s own gate at the east end of the frontage and a 36 ft road down the east edge to the mill’s north apron. Wheat trucks and empty flour trucks come in on the east half, weigh on the in-scale (≈340 ft inside the gate, so ≈8 trucks queue inside the walls, never on the highway), the probe samples the wheat, and they turn into the yard. Out on the west half over the out-scale. Gate house by the scales: weighbridge cabin + wheat QC lab. A guard booth on a median island just inside the gate.',
+  notes: 'The flour mill’s own gate at the east end of the frontage and a 36 ft road down the east edge to the mill’s north apron. Wheat trucks and empty flour trucks come in on the east half, weigh on the in-scale (v54: ≈390 ft inside the gate, so ≈9 trucks queue inside the walls, never on the highway), the probe samples the wheat, and they turn into the yard. Out on the west half over the out-scale. Gate house by the scales (v54: in the yard’s corner, window onto the out-scale): weighbridge cabin + wheat QC lab. v54: cars may use the road too — at its south end, past the yard, a gate opens onto the front drive. A guard booth on a median island just inside the gate.',
   finance: { rows: [['Build cost', 'Rs 1.2–2.0 cr'], ['— 2 new 80 t pit weighbridges', 'Rs 0.7–0.9 cr'], ['— gate house (cabin + QC lab) ≈840 sq ft + probe', 'Rs 0.25–0.45 cr'], ['— gate, booms, booth, island', 'Rs 0.1–0.2 cr'], ['— road paving', 'in “roads + truck yards” on the land card']], note: NOTE } };
 const FLOUR_YARD_CARD = {
-  name: 'Flour yard + north apron (despatch docks)', status: 'new', size: 'Yard 164 × 156 ft · apron 164 × 35 ft', area: '≈31,300 sq ft', round: 43,
-  notes: 'One-way: in from the flour road along the intake lane (wheat tips into the pit), south down the aisle past 8 waiting bays, east along the north apron, where trucks side-load at the wheat godown’s two north doors, then north up the flour road and out. v46 (Saad): the apron is open to the main road from the mill’s corner to the first truck bay; v50: that corner is the flour office’s car park (4 bays, entered from the main road, bollards to the apron and the truck bays), and a pedestrian gate in the north wall joins the head office’s walk, with a painted walkway to the gate house. Wheat now comes in bulk to the silos, so the wheat godown becomes the flour despatch godown (bags conveyed from the packing hall). The bridge conveyor from the silos crosses over the apron into the mill’s cleaning floor.',
-  finance: { rows: [['Build cost', 'Rs 1.0–1.7 cr'], ['— ≈31,300 sq ft heavy concrete @ Rs 300–550', 'Rs 0.94–1.7 cr'], ['— conveyor from packing to the north docks', 'Rs 0.05–0.1 cr']], note: NOTE } };
+  name: 'Flour yard + north apron (despatch docks)', status: 'new', size: 'Yard 164 × 86 ft · apron 164 × 35 ft', area: '≈19,800 sq ft', round: 56,
+  notes: 'v54 (Saad): only what has to stand in front of the flour mill — parking, trucks, the weighbridges. v56 (Saad): one truck bay fewer (4) and the gate house moved south, so the head office gets 16 ft more for its tree line. One-way: in from the flour road along the entry lane (wheat trucks tip into the intake pit on it), west to the aisle, 4 waiting bays, south to the north apron, where trucks side-load at the wheat godown’s two north doors, then north up the flour road over the out-scale and out. Truckers’ rest (shed with charpais, chai, washrooms) north of the entry lane; the gate house — weighbridge cabin + wheat QC lab, where the probe’s samples are tested (moisture, protein, gluten, foreign matter) before a truck may tip — in the yard’s north-east corner, its window onto the out-scale. The flour office’s car park in the apron’s west corner, from the main road; a pedestrian gate in the north wall to the head office’s walk. The silos are behind the mill; a belt from the pit’s elevator crosses over the mill to them.',
+  finance: { rows: [['Build cost', 'Rs 0.65–1.2 cr'], ['— ≈19,800 sq ft heavy concrete @ Rs 300–550', 'Rs 0.6–1.1 cr'], ['— conveyor from packing to the north docks', 'Rs 0.05–0.1 cr']], note: NOTE } };
+const TRUCKERS_CARD = {
+  name: 'Truckers’ rest · flour yard', status: 'new', size: '38 × 34 ft', area: '≈1,300 sq ft (shed ≈800)', round: 56,
+  notes: 'v54 (Saad): for the drivers waiting for the docks or the scales (the drivers’ rest area by the mosque went with the highway block): an open shed with charpais and fans, a chai counter, and a washroom block along the yard’s north wall.',
+  finance: { rows: [['Build cost', 'Rs 0.08–0.15 cr'], ['— shed, charpais, counter', 'Rs 0.03–0.06 cr'], ['— washrooms', 'Rs 0.05–0.09 cr']], note: NOTE } };
 const SILO_CARD = {
-  name: 'Wheat silos · 2 × 2 (Ultra Extended Land)', status: 'new', size: '4 × 36 ft dia × 46 ft, in two rows of two', area: '≈1,020 sq ft footprint each', round: 43,
-  notes: 'v43 (Saad: “3 silos, smaller silos or parallel silos to keep the line straight”): the same four silos as Super Extended Land, set 2 × 2 in the east half of the flour yard so the main road stays straight. Covered intake pit north of them (trucks tip from the intake lane), a 66 ft bucket elevator + pre-cleaner, a top gallery at 57 ft between the two rows with arms over each silo, and a bridge conveyor from the gallery over the apron into the mill’s cleaning floor.',
+  name: 'Wheat silos · 2 × 2 behind the flour mill (Ultra lands)', status: 'new', size: '4 × 36 ft dia × 46 ft, in two rows of two · pad 84 × 88 ft', area: '≈7,400 sq ft (fenced pad)', round: 54,
+  notes: 'v54 (Saad): moved from the flour yard to behind the flour mill, in the free land’s north-east corner, on only the room they need. Wheat still comes in by the flour gate and is weighed and sampled there: trucks tip into the intake pit on the yard’s entry lane; a screw, a pre-cleaner and a 98 ft bucket elevator lift it into a covered belt that climbs over the mill (66–96 ft, two trestles: one in the yard, one on the mill’s roof) to the silos’ top gallery at 57 ft. Out of the silos, an elevator and a short bridge over the bran store feed the mill’s cleaning floor from the south. Guess: the long belt (no wheat truck crosses the people’s road); the other way would be a back gate for wheat on the village street east of the free land. Maintenance by the main road through the free land; a fence with a gate round the pad.',
   storage: { capacity: '≈ 3,700–4,000 t of wheat', rows: [['Capacity', '≈ 3,700–4,000 t, ≈ 930–1,000 t per silo'], ['Days of grinding', '≈ 1–2 months at 60–100 t a day']] },
-  finance: { rows: [['Build cost', 'Rs 5–8 cr'], ['— 4 silos with foundations', 'Rs 4.1–6.8 cr'], ['— intake pit, pre-cleaner, elevator, galleries, bridge conveyor', 'Rs 0.9–1.2 cr']], note: NOTE } };
+  finance: { rows: [['Build cost', 'Rs 5.3–8.6 cr'], ['— 4 silos with foundations', 'Rs 4.1–6.8 cr'], ['— intake pit, pre-cleaner, 2 elevators, top gallery, bridge into the mill', 'Rs 0.9–1.2 cr'], ['— ≈220 ft covered belt over the mill + 2 trestles', 'Rs 0.3–0.6 cr']], note: NOTE } };
 const HQ_CARD = {
   name: 'Head office + family apartment · Ultra Extended Land', status: 'new', size: '126 × 66 ft · G+2 · 14 ft floors (same as Extended Land)', area: '≈24,200 sq ft built (office ≈8,300 · apartment ≈15,900)', round: 43,
-  notes: 'Extended Land’s building, the same size and rooms (Saad), turned so the glass lantern and the porte-cochère face the highway: offices on the ground floor, the family’s two-floor apartment above with its own door onto the parking aisle, roof terrace. The building’s long glass side looks west over the reflecting pool and the lawn to the main road.',
+  notes: 'Extended Land’s building, the same size and rooms (Saad), turned so the glass lantern and the porte-cochère face north (v54: onto the front drive, south of the highway block; until v53 onto the highway): offices on the ground floor, the family’s two-floor apartment above with its own door onto the parking aisle, roof terrace. The building’s long glass side looks west over the reflecting pool and the lawn to the main road.',
   finance: { rows: [['Build cost', 'Rs 17–25 cr'], ['— office (ground) ≈8,300 sq ft @ Rs 6,000–9,000', 'Rs 5.0–7.5 cr'], ['— apartment (1st + 2nd) ≈15,900 sq ft @ Rs 7,000–10,000', 'Rs 11.1–15.9 cr'], ['— lift, BMS, generator, chillers', 'Rs 0.9–1.6 cr']], note: NOTE } };
 const HQ_GROUNDS_CARD = {
-  name: 'Head office grounds on the highway', status: 'new', size: '162 ft of highway frontage (x 240–402) · ≈300 ft deep', area: '≈51,000 sq ft', round: 43,
-  notes: 'The front piece between the main road and the flour road. Campus gate from the main road (24 ft drive) and, v46 (Saad), the same gate + drive from the flour road on the east (for anyone coming in by the flour gate), both to a drop-off loop round an island with a fountain and three flagpoles, under the porte-cochère. 20 parking bays under a shed along the east side (VIP + EV chargers nearest the door), the apartment’s own door on the aisle. Reflecting pool, walk, pergola and benches on the west lawn; service yard (generator, chillers) behind the building. On the highway: a low stone wall with a railing and a stone name sign on the front lawn, so the head office is seen from the road. Walls to the flour yard (south) and the flour road (east); v46: a pedestrian gate from the west walk into the flour yard (the only way between the head office and the flour yard), and the east gate onto the flour road.',
-  finance: { rows: [['Build cost', 'Rs 0.8–1.4 cr (grounds only)'], ['— forecourt, 2 drives, aisle + bays ≈19,300 sq ft paving', 'Rs 0.38–0.65 cr'], ['— parking shed over 20 bays', 'Rs 0.25–0.45 cr'], ['— lawns, pool, pergola, trees, lights, frontage wall + railing, sign', 'Rs 0.2–0.35 cr']], note: NOTE } };
+  name: 'Head office grounds (south of the front drive)', status: 'new', size: '162 × 179 ft (x 240–402 × y 221–400)', area: '≈29,000 sq ft', round: 56,
+  notes: 'v54 (Saad): moved south out of the highway block, between the front drive and the flour yard. v56 (Saad): 16 ft more taken from the flour yard so a tree line runs along the yard wall — a hedge and a row of tall, narrow trees with spreading trees behind — hiding the mill from the offices, open only at the walk’s gate. Entrances on the front drive: a drop-off lay-by under the porte-cochère (in at its west mouth, out through the parking aisle) behind a planted strip with the monument sign and three flags, and the parking aisle itself; 16 bays under a shed along the flour road wall (EV chargers nearest the apartment’s door). West lawn with the reflecting pool, the walk from the flour yard’s gate to the drive, pergola and benches; service yard (generator, chillers) in its south-west corner.',
+  finance: { rows: [['Build cost', 'Rs 0.65–1.1 cr (grounds only)'], ['— lay-by, aisle + bays ≈7,500 sq ft paving', 'Rs 0.15–0.27 cr'], ['— parking shed over 16 bays', 'Rs 0.2–0.36 cr'], ['— lawns, pool, pergola, sign, flags, lights', 'Rs 0.25–0.42 cr'], ['— tree line + hedge (≈160 ft, v56)', 'Rs 0.04–0.06 cr']], note: NOTE } };
 const FREE_CARD = {
-  name: 'Land kept free behind the flour mill', status: 'free', size: '196 × 220 ft', area: '≈43,000 sq ft (≈1 acre)', round: 43,
-  notes: 'Between the flour mill and the wall in front of the staff flats, open to the main road. Kept free for the flour mill to grow (more silos, a second mill line), more drying, or a sports ground for the staff; until then grass, shade trees and a cricket pitch.',
+  name: 'Land kept free behind the flour mill', status: 'free', size: '196 × 220 ft less the silos’ corner', area: '≈35,600 sq ft (≈0.8 acre)', round: 54,
+  notes: 'Between the flour mill and the wall in front of the staff flats, open to the main road. Kept free for the flour mill to grow (a second mill line), more drying, or a sports ground for the staff; until then grass, shade trees and a cricket pitch (v54: moved west — the silos stand in the north-east corner).',
   finance: { rows: [['Build cost', 'Rs 0.05–0.1 cr'], ['— grass, pitch, trees, benches', 'Rs 0.05–0.1 cr']], note: NOTE } };
 const FLATS_CARD = {
   name: 'Staff flats · Ultra Extended Land', status: 'new', size: '≈25.5 × 108.5 ft incl. stair core · G + 2', area: '≈8,300 sq ft built', round: 43,
@@ -770,14 +805,6 @@ const HOUSES_CARD = {
   name: 'Houses on the houses street (5)', status: 'new', size: '5 plots of 27.5 × 52 ft', area: '≈1,720 sq ft covered each (G+1)', round: 48,
   notes: 'The same double-storey houses as Extended Land, in a row facing south onto the houses street up to the guard post at the houses + farms gate. v48 (Saad): the one by the main road and the roundabout is taken out, as in the other lands — its plot is a corner garden — so five. Footpaths on both sides of the street.',
   finance: { rows: [['Build cost', 'Rs 3.7–5.15 cr'], ['— 5 houses @ Rs 0.7–0.98 cr', 'Rs 3.55–4.9 cr'], ['— guard post', 'Rs 0.14–0.23 cr'], ['— corner garden', 'Rs 0.01–0.03 cr']], note: NOTE } };
-const MOSQUE_CARD = {
-  name: 'Mosque · Ultra Extended Land', status: 'new', size: '24 × 34 ft hall + verandah + courtyard', area: '≈1,000 sq ft covered · courtyard ≈380 sq ft', round: 43,
-  notes: 'Extended Land’s mosque, 18 ft further east, between the rice gate yard and the main road. Its gateway opens through the low wall onto the main road, so staff and visitors come in from the people’s side; drivers waiting at the rice gate walk across from the rest area next door. Prayer hall with the mihrab on the west (qibla) wall, a green dome and four small corner domes, arched verandah, marble courtyard, minaret by the main road, wuzu under a canopy and washrooms.',
-  finance: { rows: [['Build cost', 'Rs 0.6–1.0 cr'], ['— hall + verandah + dome ≈1,000 sq ft @ Rs 4,500–7,000', 'Rs 0.45–0.7 cr'], ['— minaret', 'Rs 0.06–0.12 cr'], ['— wuzu, washrooms, courtyard, gateway', 'Rs 0.08–0.18 cr']], note: NOTE } };
-const REST_CARD = {
-  name: 'Drivers’ rest area · Ultra Extended Land', status: 'new', size: '36 × 50 ft', area: '≈1,800 sq ft (shed ≈930)', round: 43,
-  notes: 'Next to the mosque, a few steps from the rice gate’s waiting lanes: an open-sided shed with charpais, benches and fans, a chai stall and a cold-water cooler, for truck and trolley drivers waiting to weigh or unload. The paved yard behind the shops (≈100 × 30 ft) is extra room for them.',
-  finance: { rows: [['Build cost', 'Rs 0.2–0.4 cr'], ['— shed, chai stall, cooler, charpais, benches', 'Rs 0.13–0.23 cr'], ['— paving of the mosque + rest area yard ≈10,800 sq ft', 'Rs 0.07–0.17 cr']], note: NOTE } };
 const RICE_OFFICE_CARD = {
   name: 'Rice mill operations office · Ultra Extended Land',
   notes: 'v43: the plan’s office (same rooms, 54 × 41 ft, 2 storeys) set ≈38 ft east and 14 ft north, between the truck strip and the drying yard (v45: the paddy godown), with its east door onto a small forecourt; v46 (Saad): the wall is open along the office’s front, so it faces the main road (bollards at both ends of the forecourt keep trucks on the rice side), and staff and visitors reach it from the people’s side while the despatch and weighbridge clerks look out over the rice yard. Ground: rice QC lab, store-keeper + spares, despatch + weighbridge clerks, reception, washrooms; first: meeting / training, staff canteen, production + shift, mill manager, prayer, records.',
@@ -787,27 +814,29 @@ const RICE_OFFICE_CARD = {
 // v53 (Saad): Ultra Extended Land — the three-gate layout on Extended Land's land behind (cut at the red line)
 const LAND_CARD_C = {
   name: 'Ultra Extended Land · Option A on Extended Land’s land behind', status: 'review', size: '440 ft wide · ≈920–1,045 ft from the highway to the back wall (on the red line)', area: '≈432,400 sq ft ≈ 9.9 acres (≈79 kanal) in all · ≈247,800 sq ft ≈ 5.7 acres of it to buy', round: 53,
-  notes: 'v53 (Saad): the flow of the three-gate layout (Option A, until v52 “Ultra Extended Land”, now Super Ultra) on the land behind that Extended Land buys — cut at the red line (y −394). So it is to Extended Land what Super Ultra is to Super Extended Land: the same land behind plus the front piece up to the highway (≈74,400 sq ft). The same three highway gates — rice (west), people (middle), flour (east) — rice gate yard, spine, paddy godown where the drying yard was, flour road, yard and 2 × 2 silos, head office, mosque, shops, rice office, flats, 5 houses + corner garden and the roundabout, exactly as in Super Ultra. Behind, as in Extended Land: the rice hub’s loop ends at a south lane on Extended Land’s truck lane (y −214..−190), so the drying floor is 158 × 165 ft (≈26,100 sq ft); the hub gate onto the main road is at that lane. South of it, behind a hedge, Extended Land’s smart farm on the rice side (5 high tunnels, the greenhouse, the packhouse + cold room on a farm road with its own 10 ft gate onto the main road, control room, reservoir, cow shed and the farmer’s house); a fence round the roundabout’s west side keeps it off the people’s road. South of the houses street, a green belt. No solar farm.',
+  notes: 'v54 (Saad): the front between the rice gate yard and the flour road is the highway block — empty or one of seven designs made for it (v55: pump, trade centre, karahi house and their combinations, each with a mosque; v57: redrawn from Saad’s Gemini layouts), chosen under Front zone ▸ Highway block (its build cost is on the design’s own card); the main gate, the 8 shops, the mosque and the drivers’ rest area went with it. Cars come in by a car gate beside the rice gate (or the flour gate) and use a 24 ft front drive along the block’s back to the main road, the head office (moved south, facing the drive) and the flour road. The silos stand behind the flour mill, filled by a belt from an intake pit in the flour yard, which now holds 4 truck bays (v56), a truckers’ rest and the gate house with the wheat QC lab. v53 (Saad): the flow of the three-gate layout (Option A, until v52 “Ultra Extended Land”, now Super Ultra) on the land behind that Extended Land buys — cut at the red line (y −394). So it is to Extended Land what Super Ultra is to Super Extended Land: the same land behind plus the front piece up to the highway (≈74,400 sq ft). The same three highway gates — rice (west), people (middle), flour (east) — rice gate yard, spine, paddy godown where the drying yard was, flour road, yard and 2 × 2 silos, head office, mosque, shops, rice office, flats, 5 houses + corner garden and the roundabout, exactly as in Super Ultra. Behind, as in Extended Land: the rice hub’s loop ends at a south lane on Extended Land’s truck lane (y −214..−190), so the drying floor is 158 × 165 ft (≈26,100 sq ft); the hub gate onto the main road is at that lane. South of it, behind a hedge, Extended Land’s smart farm on the rice side (5 high tunnels, the greenhouse, the packhouse + cold room on a farm road with its own 10 ft gate onto the main road, control room, reservoir, cow shed and the farmer’s house); a fence round the roundabout’s west side keeps it off the people’s road. South of the houses street, a green belt. No solar farm.',
   finance: {
     rows: [
       ['Land to buy (FBR 2024 residential rate, Rs 634–846 per sq ft)', 'Rs 15.7–21 cr for ≈247,800 sq ft · the front piece is on the highway and may be valued higher (commercial); get local quotes'],
-      ['Build cost (all of it, over several years)', '≈ Rs 49–75 cr, plus the land'],
-      ['— roads + truck yards ≈116,000 sq ft of new concrete @ Rs 300–550', 'Rs 3.5–6.4 cr'],
-      ['— walls ≈3,770 ft new @ Rs 6,000–9,000 per ft (boundary on the red line, the wall along the main road, flour yard + head office)', 'Rs 2.25–3.4 cr'],
-      ['— main gate, rice gate yard, flour gate + road, shops, mosque + rest area', 'Rs 5.35–8.5 cr (as Super Ultra)'],
-      ['— paddy godown ≈2,800 t where the drying yard was', 'Rs 5.05–7.4 cr'],
+      ['Build cost (all of it, over several years)', '≈ Rs 45.2–69.4 cr (v57), plus the land and whatever stands in the highway block'],
+      ['— roads + truck yards ≈124,000 sq ft of new concrete @ Rs 300–550 (v54: + the front drive and car lane; v57: the godown’s apron squared off)', 'Rs 3.7–6.8 cr'],
+      ['— walls ≈4,170 ft new @ Rs 6,000–9,000 per ft (boundary on the red line, the walls along the main road + the front drive, flour yard, head office, highway block)', 'Rs 2.5–3.75 cr'],
+      ['— car gate, rice gate yard, flour gate + road (v54)', 'Rs 2.32–3.85 cr (as Super Ultra)'],
+      ['— highway block (v54)', 'empty: nothing to build · otherwise the chosen option’s card'],
+      ['— paddy godown ≈2,100 t where the drying yard was (v57: 104 × 163 ft, 24 ft truck lanes round it)', 'Rs 3.8–5.55 cr'],
       ['— drying floor 158 × 165 ft (all the drying) + tipping pit + belt to the saila', 'Rs 0.95–1.8 cr'],
       ['— roundabout (chowk)', 'Rs 0.12–0.25 cr'],
-      ['— wheat silos 2 × 2 + intake + galleries + bridge conveyor', 'Rs 5–8 cr'],
-      ['— head office + family apartment, and its grounds', 'Rs 17.8–26.4 cr'],
+      ['— wheat silos 2 × 2 behind the mill + intake pit + belt over the mill + bridge (v54)', 'Rs 5.3–8.6 cr'],
+      ['— head office + family apartment, and its grounds (v54–v56)', 'Rs 17.65–26.1 cr'],
+      ['— truckers’ rest in the flour yard (v54)', 'Rs 0.08–0.15 cr'],
       ['— staff flats + courtyard', 'Rs 3.6–4.65 cr'],
       ['— 5 houses + corner garden + guard post', 'Rs 3.7–5.15 cr'],
       ['— smart farm on the rice side (as Extended Land) + farmer’s house + cow shed', 'Rs 1.35–2.45 cr'],
       ['— green belt south of the houses street', 'Rs 0.03–0.06 cr'],
       ['— land kept free, office car parks', 'Rs 0.12–0.23 cr'],
       ['Compared with Super Ultra Extended Land', '≈ 2.2 acres less land to buy (≈ Rs 6–8 cr less at the residential rate) and ≈ Rs 6–8.5 cr less to build: no solar farm (≈ Rs 2.3–3.2 cr a year of power it would have saved), a drying floor ≈11,800 sq ft smaller, the smart farm on the rice side instead of south of the houses street; the same three gates, flow and buildings'],
-      ['Compared with Extended Land', '≈ 1.7 acres more land (the front piece on the highway): three highway gates instead of one (+ the back gate), 4 weighbridges, no truck on the people’s road, shops on the highway, the head office on the highway; ≈4,400 sq ft less drying floor (the hub’s loop runs round it)'],
-      ['Returns that can be counted', 'shops ≈ Rs 0.25–0.45 cr/yr rent · smart farm ≈ Rs 0.15–0.35 cr/yr · storage lets you buy at harvest prices'],
+      ['Compared with Extended Land', '≈ 1.7 acres more land (the front piece on the highway); a paddy godown ≈700 t smaller (≈2,100 t against ≈2,800 t; v57: 24 ft truck lanes round it): a rice gate, a car gate and a flour gate instead of one gate (+ the back gate), 4 weighbridges, no truck on the people’s road, the highway block (v54); ≈4,400 sq ft less drying floor (the hub’s loop runs round it)'],
+      ['Returns that can be counted', 'smart farm ≈ Rs 0.15–0.35 cr/yr · storage lets you buy at harvest prices · the highway block’s option (see its card)'],
     ],
     note: NOTE + ' Guess where Saad did not say: the hub gate at the shorter loop’s south lane, the farm gate and the fence round the roundabout. Phase it: land + walls + the three gates first, then the drying floor + godown before a paddy season, the silos, the head office.',
   },

@@ -321,11 +321,13 @@ function flourFront(parent) {
 const GD = { x1: 68, y1: 192, x2: 184, y2: 388 };
 function frontGodown(parent) {
   paddyGodownFront(parent, { GD, apron: roundRectPts(SITE.dryingYard, YARD_R), eastDoors: [250, 330], card: FRONT_GODOWN_CARD,
-    trucks: [[56.5, 325, Math.PI], [189.5, 290, 0]] });
+    trucks: [[56.5, 325, Math.PI], [189.5, 290, 0]], title: 'Paddy godown · ≈2,800 t (where the drying yard was)' });
 }
-// v45: the same godown, placed by its box G (116 × 196 ft): Extended + Super Extended (x 68–184) and Ultra Extended Land (x 88–204, no east doors)
+// v45: the same godown, placed by its box G: Extended + Super Extended (x 68–184) and Ultra Extended Land (no east doors)
+// v57: everything inside follows G (Ultra's is smaller, with 24 ft truck lanes round it): doors, stacks, hopper, belt, labels
 export function paddyGodownFront(parent, o) {
-  const G = o.GD, x0 = G.x1, xm = (G.x1 + G.x2) / 2, wd = [225, 275, 325, 371], ed = o.eastDoors || [];
+  const G = o.GD, x0 = G.x1, W = G.x2 - G.x1, L = G.y2 - G.y1, xm = (G.x1 + G.x2) / 2, ed = o.eastDoors || [];
+  const wd = o.westDoors || [G.y1 + 33, G.y1 + 83, G.y1 + 133, G.y1 + 179];
   const g = new THREE.Group(); g.name = 'paddyGodownFront'; parent.add(g);
   slab(g, o.apron, 0.3, M.concrete);                                                               // the old yard's concrete is its apron
   gableShed(g, G, { eave: 24, rise: 9, wall: M.cladWhite, roof: M.roofWhite, trim: M.trimRed, cut: true, frames: 20, axis: 'y' });
@@ -333,23 +335,25 @@ export function paddyGodownFront(parent, o) {
   shutter(g, xm, G.y2, 'N', 14, 16, true, true); shutter(g, xm, G.y1, 'S', 14, 16, true, true);
   ed.forEach(y => shutter(g, G.x2, y, 'E', 14, 16, true, true));
   // bag stacks on pallets: two lines each side of a central forklift aisle, cross aisles in front of the doors
-  const stack = (x1, y1, x2, y2, h) => { box(g, x1, y1, x2, y2, 0.5, M.pallet, 0.3); box(g, x1 + .2, y1 + .2, x2 - .2, y2 - .2, h, M.bags, 0.8); };
+  const stack = (x1, y1, x2, y2, h) => { box(g, x1, y1, x2, y2, 0.5, M.pallet, 0.3); box(g, x1 + .2, y1 + .2, x2 - .2, y2 - .2, h, M.bags, 0.8); n++; vol += (x2 - x1 - .4) * (y2 - y1 - .4) * h; };
   const hs = [13, 14.5, 12, 14, 15, 13, 14.5, 12.5];
   const free = (y1, y2, doors) => doors.every(d => y2 < d - 9 || y1 > d + 9);
-  let k = 0;
-  for (let y = 196; y + 20 <= 386; y += 24) {
-    [[2.5, 21.5], [24.5, 43.5]].forEach(([a, b]) => { if (y > 230 && free(y, y + 20, wd)) stack(x0 + a, y, x0 + b, y + 20, hs[k++ % 8]); });
-    [[72.5, 91.5], [94.5, 113.5]].forEach(([a, b]) => { if (free(y, y + 20, ed)) stack(x0 + a, y, x0 + b, y + 20, hs[k++ % 8]); });
+  let k = 0, n = 0, vol = 0;
+  for (let y = G.y1 + 4; y + 20 <= G.y2 - 2; y += 24) {
+    [[2.5, 21.5], [24.5, 43.5]].forEach(([a, b]) => { if (y > G.y1 + 38 && free(y, y + 20, wd)) stack(x0 + a, y, x0 + b, y + 20, hs[k++ % 8]); });
+    [[W - 43.5, W - 24.5], [W - 21.5, W - 2.5]].forEach(([a, b]) => { if (free(y, y + 20, ed)) stack(x0 + a, y, x0 + b, y + 20, hs[k++ % 8]); });
   }
+  g.userData.stacks = { n, vol: Math.round(vol) };
   // bag-tipping hopper in the south-west corner → enclosed belt up through the west wall, over the lane at ≈18 ft, into the paddy store's intake
-  const hx = x0 + 14;
-  box(g, hx - 6, 196, hx + 6, 205, 3.5, M.steelGreen, 0.3); hopper(g, hx, 200.5, 3.8, 10, 7, 2, 2, 0.01, M.steelDark);
-  strut(g, [hx, 200, 4], [x0 - 1, 194, 18], 2, M.steelGreen); strut(g, [x0 - 1, 194, 18], [44, 184, 18], 2, M.steelGreen); strut(g, [44, 184, 18], [38.5, 177, 12], 1.6, M.steelGreen);
-  person(g, xm, 300, 0.3); person(g, xm + 24, 240, 0.3, M.kurta2); person(g, x0 + 32, 360, 0.3, M.kurta3);
+  const hx = x0 + 14, hy = G.y1 + 8.5;
+  box(g, hx - 6, G.y1 + 4, hx + 6, G.y1 + 13, 3.5, M.steelGreen, 0.3); hopper(g, hx, hy, 3.8, 10, 7, 2, 2, 0.01, M.steelDark);
+  strut(g, [hx, hy - .5, 4], [x0 - 1, G.y1 + 2, 18], 2, M.steelGreen); strut(g, [x0 - 1, G.y1 + 2, 18], [44, 184, 18], 2, M.steelGreen); strut(g, [44, 184, 18], [38.5, 177, 12], 1.6, M.steelGreen);
+  person(g, xm, G.y1 + 0.55 * L, 0.3); person(g, xm + 3, G.y1 + 0.25 * L, 0.3, M.kurta2); person(g, xm - 3, G.y1 + 0.86 * L, 0.3, M.kurta3);
   (o.trucks || []).forEach(([x, y, a]) => truck(g, x, y, a, true));
   tag(g, G, o.card);
-  label(g, 'Paddy godown · ≈2,800 t (where the drying yard was)', xm, 290, 36, 'major', 1);
-  label(g, 'Belt into the paddy store’s intake → saila', (x0 + 44) / 2, 189, 21, '', 2);
+  label(g, o.title || 'Paddy godown', xm, G.y1 + L / 2, 36, 'major', 1);
+  label(g, 'Belt into the paddy store’s intake → saila', (x0 + 44) / 2, Math.min(G.y1, 192) - 3, 21, '', 2);
+  return g;
 }
 
 // ---------- mill front: lawn (north half) + mosque + drivers' rest area (south half) ----------
