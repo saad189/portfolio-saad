@@ -127,21 +127,22 @@ function ultraFlow(ul) {
     add(h, polyCurve([[470, -346], [440, -342], [262, -342], [250, -356], [226, -381], [203, -358], [214, -338], [220, -322], [220, yS - 14], [212, yS - 2], [196, yS - 2], [150, yS - 2]], 2.6), COL.paddy, 1.0, 16, 0.09);
     add(h, arc([140, yS - 1], [140, yS + 23], 1.5, 1, 8), COL.paddy, 0.8, 2);
     // bagged dry paddy: round the loop → spine north → the godown's west doors → hopper → belt over the spine → paddy store
-    add(h, polyCurve([[100, yS + 38], [100, yS], [24, yS], [12, yS + 8], [12, -24], [24, -8], [44, -6], [50.6, 4], [50.6, 300], [62, 312], [79, 320]], 3.4), COL.paddy, 1.0, 18, 0.09);
+    add(h, polyCurve([[100, yS + 38], [100, yS], [24, yS], [12, yS + 8], [12, -24], [24, -8], [44, -6], [50.6, 4], [50.6, 278], [62, 290], [78, 295]], 3.4), COL.paddy, 1.0, 18, 0.09);
   });
   add(ul, arc([182, -150], [160, -150], 1.5, 1, 8), COL.paddy, 0.8, 2);                                     // tipped from the east lane
   add(ul, arc([12, -170], [34, -170], 1.5, 1, 8), COL.paddy, 0.8, 2);                                       // and from the west lane
   add(ul, line3([[90, -60, 1.5], [40, -33, 1.5], [28, -29.5, 1.5], [26, -29.5, 2], [26, -29.5, 31], [44.3, -10, 27], [44.3, 84, 27], [41, 90, 22], [38.5, 91.5, 20]]), COL.paddy, 0.8, 9, 0.07);   // floor → tipping pit → belt → saila
-  add(ul, arc([80, 325], [100, 325], 1.5, 1, 9), COL.paddy, 0.8, 2);
+  add(ul, arc([80, 295], [98, 295], 1.5, 1, 9), COL.paddy, 0.8, 2);                                       // v57: the middle west door
   add(ul, line3([[104, 206, 1], [102, 200.5, 4], [87, 194, 18], [44, 184, 18], [38.5, 177, 12]]), COL.paddy, 0.8, 5, 0.07);
   // rice out: empty truck in → spine → hub north lane → east lane (east docks) → truck strip (north docks) → spine → out
   add(ul, polyCurve([...IN, [62.6, 10], [70, -6], [190, -6], [200.6, 4], [200.6, 108], [196, 122], [80, 122], [60, 128], [50.6, 140], [50.6, 420], ...OUT.slice(1)], 3.8), COL.rice, 1.1, 34, 0.09);
   // wheat in: east gate → in-scale → intake lane (pit) → aisle → apron → flour road → out-scale → gate
-  const FIN = [[431, 690], [431, 640], [430.8, 300], [430.8, 240], [420, 234], [354, 234]];
-  const FLOOP = [[297, 234], [297, 140], [305, 118], [395, 118], [413, 130], [413.2, 300], [413.2, 640], [413, 690]];
-  add(ul, polyCurve([...FIN, [346, 234], ...FLOOP], 2.2), COL.wheat, 1.1, 30, 0.09);
-  add(ul, line3([[346, 236, 1], [346, 251, 3], [346, 251, 68], [355, 250, 61], [355, 160, 61], [376, 160, 61]]), COL.wheat, 0.8, 8, 0.07);   // pit → elevator → gallery → silos
-  add(ul, line3([[355, 146, 61], [372, 99.5, 59], [380, 80, 60], [376, 50, 60]]), COL.wheat, 0.8, 6, 0.07);                                // silos → bridge → mill
+  // v54: scales 50 ft further south, entry lane at y 150–182 with the intake pit; the silos stand behind the mill
+  const FIN = [[431, 690], [431, 640], [430.8, 300], [430.8, 190], [424, 170], [404, 166], [354, 166]];
+  const FLOOP = [[297, 166], [297, 140], [305, 118], [395, 118], [413, 130], [413.2, 300], [413.2, 640], [413, 690]];
+  add(ul, polyCurve([...FIN, [346, 166], ...FLOOP], 2.2), COL.wheat, 1.1, 30, 0.09);
+  add(ul, line3([[346, 168, 1], [352, 178, 2], [360, 189, 4], [360, 189, 96], [395, -14, 66], [395, -42, 60], [374, -42, 60]]), COL.wheat, 0.8, 12, 0.07);   // pit → elevator → belt over the mill → silos
+  add(ul, line3([[395, -84, 58], [395, -14, 60], [395, 30, 57], [392, 50, 52]]), COL.wheat, 0.8, 6, 0.07);                                // silos → bridge → mill
   // flour out: packing → conveyor to the north docks → apron → flour road → out-scale → gate
   add(ul, line3([[290, 36, 8], [300, 60, 9], [315, 96, 6], [315, 104, 3]]), COL.flour, 0.8, 4, 0.07);
   add(ul, polyCurve([...FIN, ...FLOOP.slice(0, 3), [330, 118], [380, 118], ...FLOOP.slice(4)], 4.6), COL.flour, 1.1, 30, 0.09);
