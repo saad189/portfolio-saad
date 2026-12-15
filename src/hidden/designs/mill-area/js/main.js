@@ -45,6 +45,30 @@ const controls = new OrbitControls(camera, css.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 25; controls.maxDistance = 2600;
 controls.screenSpacePanning = false;
+// v60 (Saad): Ultra land → turn the view with the mouse → pick a highway design → WASD → the next mouse drag showed the red “no entry”
+// cursor and the view no longer followed the mouse. That cursor is the browser’s own drag-and-drop: the press went to dragging a stray
+// text selection instead of to the camera, and a press whose release goes missing (let go over a menu, outside the frame, or eaten by
+// that browser drag) leaves the camera controls thinking the button is still down, so they ignore every later press. Both are closed off:
+// the view cannot be selected or dragged, any stray selection is cleared when the view is pressed, and a stale press is let go first.
+{
+  const ov = css.domElement;
+  ov.style.userSelect = 'none'; ov.style.webkitUserSelect = 'none';
+  ['dragstart', 'selectstart'].forEach(t => ov.addEventListener(t, (e) => e.preventDefault()));
+  const letGo = () => {
+    const ids = [...(controls._pointers || [])];
+    ids.forEach(id => { try { controls._onPointerUp({ pointerId: id, pointerType: 'mouse' }); } catch (err) { controls._pointers = []; controls.state = -1; } });
+  };
+  ov.addEventListener('pointerdown', (e) => {
+    const s = window.getSelection(); if (s && s.rangeCount && !s.isCollapsed) s.removeAllRanges();
+    const a = document.activeElement; if (a && a !== document.body && typeof a.blur === 'function') a.blur();     // keys back to the view
+    if ((controls._pointers || []).length) letGo();
+  }, { capture: true });
+  window.addEventListener('pointerup', (e) => { if (!e.buttons && (controls._pointers || []).length) letGo(); });
+  window.addEventListener('blur', letGo); document.addEventListener('dragend', letGo);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
+}
+// v60: a dropdown gives the keys back to the view after a choice — again a moment later, as macOS can hand focus back to the menu
+function unfocus(el) { el.blur(); setTimeout(() => { if (document.activeElement === el) el.blur(); }, 60); }
 
 // lights: Punjab winter afternoon, sun from the south-west
 scene.add(new THREE.HemisphereLight(0xdfeaf5, 0x8c7b5c, 0.38));
@@ -263,7 +287,7 @@ function applyMill() {
   applyLabels();
 }
 document.getElementById('millSel').addEventListener('change', (e) => {
-  if (state.back) return; e.target.blur();
+  if (state.back) return; unfocus(e.target);
   state.mill = +e.target.value; applyMill();
   const t = controls.target; if (state.front > 0 && state.front < 4) { state.front = 0; applyFront(); }   // the block only stands in the original layout and in 4–6
   const near = (x, y) => Math.hypot(t.x - x, -t.z - y) < 260 && camera.position.distanceTo(t) < 800;
@@ -331,7 +355,7 @@ function applyHw() {
 }
 fillFrontSel();
 document.getElementById('frontSel').addEventListener('change', (e) => {
-  e.target.blur();
+  unfocus(e.target);
   if (state.back && state.ultra) {                                                               // v54: the highway block
     state.hw = +e.target.value; applyHw();
     const t = controls.target; if (Math.hypot(t.x - 262, -t.z - 500) > 260 || camera.position.distanceTo(t) > 1000) goTo('ultraBlock');
@@ -553,7 +577,7 @@ function buildMenu() {
     const gl = g === 'Ultra Extended Land' && landKey() === 'superultra' ? 'Super Ultra Extended Land' : g;   // v53: the same view list, named for the land shown
     return `<label class="vrow"><span>${gl}</span><select data-group="${g}"><option value="" disabled>Choose a view…</option>${opts}</select></label>`;
   }).join('');
-  vm.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => { sel.blur(); if (sel.value) goTo(sel.value); }));
+  vm.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => { unfocus(sel); if (sel.value) goTo(sel.value); }));
   const ln = document.getElementById('landNote'); if (ln) ln.textContent = LAND_NOTE[landKey()];
   syncMenu();
 }
@@ -569,7 +593,7 @@ function syncMenu() {
 {
   const vs = document.getElementById('varSel');
   vs.innerHTML = '<option value="" disabled>Choose…</option>' + VARS.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
-  vs.addEventListener('change', () => { vs.blur(); if (vs.value) goTo(vs.value); });
+  vs.addEventListener('change', () => { unfocus(vs); if (vs.value) goTo(vs.value); });
 }
 
 // ---------- keyboard (v21; v49 relative to the camera; v52 W/S level): W/S forward/back the way the camera faces (level, no
@@ -593,6 +617,7 @@ document.getElementById('hudShow').addEventListener('click', () => setHud(true))
 try { if (localStorage.getItem('gx3d.hud') === '0') setHud(false); } catch (err) { /* storage unavailable */ }
 window.addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); if (e.key === 'Shift') keys.delete('shift'); });
 window.addEventListener('blur', () => keys.clear());
+document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear(); });   // v60: no key left held after switching away
 const _kf = new THREE.Vector3(), _kr = new THREE.Vector3(), _km = new THREE.Vector3(), _ko = new THREE.Vector3();
 const EYE_MIN = 4;                                                                        // ft: the camera never goes below this
 function keyMove(dt) {
