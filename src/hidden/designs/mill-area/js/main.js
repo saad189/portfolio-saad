@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { initTextures, initMaterials, M, LABELS, PICK, FREE } from './lib.js';
-const HWS = [], CUTS = [], OPTS = [], OPTS_OFF = [], UPPERS = [], UPPERS2 = [], FRONTS = [], MILLS = [], BACKS = [], BACKS_OFF = [], SUPERS = [], EXTS = [], SUPER_OFF = [], ULTRA_OFF = [], ULTRA_ONLY = [];
+const HWS = [], CUTS = [], OPTS = [], OPTS_OFF = [], UPPERS = [], UPPERS2 = [], FRONTS = [], MILLS = [], BACKS = [], BACKS_OFF = [], SUPERS = [], EXTS = [], SUPER_OFF = [], ULTRA_OFF = [], ULTRA_ONLY = [], DXS = [];
 import { BUILD_COSTS, STORAGE } from './costs.js';
 import * as context from './areas/context.js';
 import * as storage from './areas/storage.js';
@@ -98,7 +98,7 @@ scene.traverse(o => { if (o.userData.cut) CUTS.push(o); if (o.userData.option) O
   if (o.userData.frontOrig) o.userData.fronts = [0]; if (o.userData.frontVar) o.userData.fronts = [o.userData.frontVar]; if (o.userData.fronts) FRONTS.push(o); if (o.userData.mills) MILLS.push(o);   // v27: mill-front options
   if (o.userData.back) BACKS.push(o); if (o.userData.backOff) BACKS_OFF.push(o);                // v28: the land behind (menu toggle)
   if (o.userData.superOnly) SUPERS.push(o); if (o.userData.extOnly) EXTS.push(o); if (o.userData.superOff) SUPER_OFF.push(o);   // v40: Extended vs Super Extended
-  if (o.userData.ultraOff) ULTRA_OFF.push(o); if (o.userData.ultraOnly) ULTRA_ONLY.push(o); if (o.userData.hw) HWS.push(o);   // v54: highway block options                              // v43: Ultra Extended Land
+  if (o.userData.ultraOff) ULTRA_OFF.push(o); if (o.userData.ultraOnly) ULTRA_ONLY.push(o); if (o.userData.hw) HWS.push(o); if (o.userData.dx) DXS.push(o);   // v61: the Ultra drying-floor option   // v54: highway block options                              // v43: Ultra Extended Land
   const d = o.userData.info; if (d && !d.finance && BUILD_COSTS[d.name]) d.finance = BUILD_COSTS[d.name];   // v25: build cost on every new build
   if (d && !d.storage && STORAGE[d.name]) d.storage = STORAGE[d.name];                                    // v26: storage capacity on every store
 });
@@ -196,10 +196,14 @@ const VIEWS = {
   ultraGodownLanes: { pos: [262, 250, -455], tgt: [140, 0, -292], back: true, land: 'ultra', cut: 0 },   // v57: the 24 ft truck lanes round it
   ultraHub: { pos: [330, 210, 40], tgt: [100, 4, 140], back: true, land: 'ultra', cut: 0 },
   ultraBelt: { pos: [-70, 105, -110], tgt: [44, 14, -30], back: true, land: 'ultra', cut: 0 },
-  ultraSolar: { pos: [-150, 230, 700], tgt: [105, 0, 450], back: true, land: 'ultraS', cut: 0 },
-  ultraFarmW: { pos: [270, 200, 170], tgt: [95, 0, 300], back: true, land: 'ultraC', cut: 0 },                    // v53: Ultra — the rice-side smart farm
-  ultraFarmWGh: { pos: [44.7, 11.6, 342], tgt: [46, 2.5, 285], back: true, land: 'ultraC', cut: 0 },
-  ultraFarmGate: { pos: [318, 96, 226], tgt: [208, 2, 236], back: true, land: 'ultraC', cut: 0 },
+  ultraSolar: { pos: [-150, 230, 700], tgt: [105, 0, 450], back: true, land: 'ultraS', cut: 0, dry: 0 },
+  ultraDryExt: { pos: [400, 300, 600], tgt: [96, 0, 270], back: true, land: 'ultraC', cut: 0, dry: 1 },              // v61: the option
+  ultraDryExtS: { pos: [420, 360, 800], tgt: [96, 0, 420], back: true, land: 'ultraS', cut: 0, dry: 1 },
+  ultraFarmFree: { pos: [150, 190, 330], tgt: [338, 0, 116], back: true, land: 'ultraC', cut: 0, dry: 1 },
+  ultraSolarFree: { pos: [150, 210, 340], tgt: [338, 0, 116], back: true, land: 'ultraS', cut: 0, dry: 1 },
+  ultraFarmW: { pos: [270, 200, 170], tgt: [95, 0, 300], back: true, land: 'ultraC', cut: 0, dry: 0 },                    // v53: Ultra — the rice-side smart farm
+  ultraFarmWGh: { pos: [44.7, 11.6, 342], tgt: [46, 2.5, 285], back: true, land: 'ultraC', cut: 0, dry: 0 },
+  ultraFarmGate: { pos: [318, 96, 226], tgt: [208, 2, 236], back: true, land: 'ultraC', cut: 0, dry: 0 },
   ultraGreen: { pos: [330, 70, 300], tgt: [350, 0, 382], back: true, land: 'ultraC', cut: 0 },
   ultraHq: { pos: [205, 150, -520], tgt: [320, 15, -320], back: true, land: 'ultra', cut: 0 },                       // v54: south of the front drive
   ultraHqIn: { pos: [430, 190, -424], tgt: [322, 4, -296], back: true, land: 'ultra', cut: 3 },
@@ -208,7 +212,7 @@ const VIEWS = {
   ultraFlour: { pos: [520, 170, -320], tgt: [325, 5, -165], back: true, land: 'ultra', cut: 0 },
   ultraSilos: { pos: [250, 150, 40], tgt: [395, 30, 63], back: true, land: 'ultra', cut: 0 },                      // v54: behind the flour mill
   ultraWheatBelt: { pos: [520, 150, -10], tgt: [380, 60, -90], back: true, land: 'ultra', cut: 0 },
-  ultraFree: { pos: [480, 250, 40], tgt: [338, 0, 116], back: true, land: 'ultra', cut: 0 },
+  ultraFree: { pos: [480, 250, 40], tgt: [338, 0, 116], back: true, land: 'ultra', cut: 0, dry: 0 },
   ultraFlats: { pos: [500, 210, 390], tgt: [330, 0, 255], back: true, land: 'ultra', cut: 0 },
   ultraRicePark: { pos: [70, 95, -95], tgt: [140, 0, -162], back: true, land: 'ultra', cut: 0 },               // v50: office car parks
   ultraFlourPark: { pos: [185, 95, -190], tgt: [259, 0, -122], back: true, land: 'ultra', cut: 0 },
@@ -239,6 +243,7 @@ function goTo(name, instant = false) {
   if (v.back && (!state.back || (v.land && !landFits(v)) || (!v.land && state.ultra && !ULTRA_SHARED.includes(name)))) {   // v40: land-mode views; v43: + Ultra
     setLand(v.land ? landFor(v) : state.big ? 'super' : 'extended'); }                         // v53: a view of the land behind leaves Ultra for its own land
   if (v.back === false && state.back) setLand('current');
+  if (v.dry !== undefined && v.dry !== state.dryExt) { state.dryExt = v.dry; applyDry(); }          // v61: views of what only stands with / without the option
   if (v.cut !== undefined) { const lv = v.cut === true ? Math.max(1, state.cut) : v.cut; if (lv !== state.cut) { state.cut = lv; applyCut(); } }
   if (v.flow && !state.flow) { state.flow = true; flowG.visible = true; document.getElementById('flowLegend').hidden = false; document.querySelectorAll('[data-toggle=flow]').forEach(b => b.classList.add('on')); }   // v38: flow views switch the overlay on
   if (instant) { tween = null; camera.position.copy(p1); controls.target.copy(t1); controls.update(); return; }
@@ -247,7 +252,7 @@ function goTo(name, instant = false) {
 
 
 // ---------- toggles ----------
-const state = { hw: 0, labels: true, flow: false, free: true, status: false, cut: 0, options: true, front: 0, mill: 0, back: false, big: false, ultra: false, view: 'overview' };   // v40: big = Super Extended Land (when back)   // v29: Current Land by default
+const state = { hw: 0, labels: true, flow: false, free: true, status: false, cut: 0, options: true, front: 0, mill: 0, back: false, big: false, ultra: false, dryExt: 0, view: 'overview' };   // v40: big = Super Extended Land (when back)   // v29: Current Land by default
 const _lp = new THREE.Vector3(), _tg = new THREE.Vector3();
 let _fc = 0;
 function applyLabels() {
@@ -294,6 +299,26 @@ document.getElementById('millSel').addEventListener('change', (e) => {
   const copies = variants.VARIANT_CENTERS.slice(3).some(([cx, cy]) => near(cx + 54, cy - 15));   // the block also stands in the copies of 4–6
   if (!near(152, 465) && !copies) { const keep = state.front; goTo('frontStore'); if (keep >= 4) { state.front = keep; applyFront(); applyMill(); } }   // v34: keep variations 4–6 in place
 });
+// ---------- v61 (Saad): Ultra options ▸ drying floor — behind the hub only (farm / solar behind it) or on to the back wall (they move to the free land)
+function applyDrySel() {
+  const ul = state.back && state.ultra, big = state.back && state.big, sel = document.getElementById('drySel'); if (!sel) return;
+  ['ultraGrp', 'ultraMenu'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = ul ? '' : 'none'; });
+  const what = big ? 'solar farm' : 'smart farm';
+  sel.innerHTML = `<option value="0">Behind the hub · ${what} behind it</option><option value="1">To the back wall · ${what} on the free land</option>`;
+  sel.value = String(state.dryExt); sel.classList.toggle('on', !!state.dryExt);
+}
+function applyDry() {
+  DXS.forEach(o => { o.visible = landVis(o.userData); });
+  applyDrySel();
+  if (selBox && !visibleUp(selBox.object)) { scene.remove(selBox); selBox = null; info.hidden = true; }
+  applyLabels();
+}
+document.getElementById('drySel').addEventListener('change', (e) => {
+  unfocus(e.target); if (!(state.back && state.ultra)) return;                                     // only shown in the Ultra lands
+  state.dryExt = +e.target.value; applyDry();
+  const t = controls.target, inBack = t.x > -60 && t.x < 470 && -t.z < 40 && camera.position.distanceTo(t) < 1100;   // already looking at the back: stay
+  if (!inBack) goTo(!state.dryExt ? 'ultraHub' : state.big ? 'ultraDryExtS' : 'ultraDryExt');                 // ultraHub keeps the option as it is
+});
 // ---------- v28: show / hide the land behind the mill (hidden = the fields and the closed south wall as they are today) ----------
 // v53: five lands — Ultra = the three gates on Extended Land's land behind (ultra, not big); Super Ultra = on Super Extended Land's (ultra + big)
 const landKey = () => !state.back ? 'current' : state.ultra ? (state.big ? 'superultra' : 'ultra') : state.big ? 'super' : 'extended';   // v40; v43: + ultra; v53: + superultra
@@ -308,11 +333,13 @@ const ULTRA_SHARED = ['saila', 'storeRoof', 'flour', 'flourIn'];                
 // v43: every land flag at once (an object can carry several, e.g. back + ultraOff)
 function landVis(u) {
   const back = state.back, big = back && state.big, ul = back && state.ultra;
-  return (!u.back || back) && (!u.backOff || !back) && (!u.superOnly || big) && (!u.extOnly || (back && !state.big)) && (!u.superOff || !big) && (!u.ultraOff || !ul) && (!u.ultraOnly || ul);
+  return (!u.back || back) && (!u.backOff || !back) && (!u.superOnly || big) && (!u.extOnly || (back && !state.big)) && (!u.superOff || !big) && (!u.ultraOff || !ul) && (!u.ultraOnly || ul)
+    && (!u.dx || (u.dx === 'on') === !!state.dryExt);                                                   // v61: the drying-floor option
 }
 function applyBack() {
   const big = state.back && state.big, ul = state.back && state.ultra;
-  new Set([...BACKS, ...BACKS_OFF, ...SUPERS, ...EXTS, ...SUPER_OFF, ...ULTRA_OFF, ...ULTRA_ONLY]).forEach(o => { o.visible = landVis(o.userData); });   // v40; v43: combined
+  new Set([...BACKS, ...BACKS_OFF, ...SUPERS, ...EXTS, ...SUPER_OFF, ...ULTRA_OFF, ...ULTRA_ONLY, ...DXS]).forEach(o => { o.visible = landVis(o.userData); });
+  applyDrySel();   // v40; v43: combined
   fillFrontSel();                                                                                // v54: in the Ultra lands the dropdown picks the highway block's option
   document.querySelectorAll('[data-land]').forEach(b => b.classList.toggle('on', b.dataset.land === landKey()));
   if (window.__landShow) window.__landShow();                                                     // v53: keep the land shown in the scrolled row
@@ -552,9 +579,9 @@ const MENU = [
 ];
 MENU.push(['Ultra Extended Land', [
   ['Gates + front', [['ultraFlow', 'Material flow (three gates)'], ['ultraFront', 'From the highway'], ['ultraGate', 'Rice gate yard + weighbridges'], ['ultraCarGate', 'Car gate + car lane'], ['ultraBlock', 'Highway block'], ['ultraDrive', 'Front drive'], ['ultraFlourGate', 'Flour gate + weighbridges']]],
-  ['Rice side', [['ultraRice', 'Rice spine + paddy godown'], ['ultraGodown', 'Paddy godown (was the drying yard)'], ['ultraGodownIn', 'Inside the paddy godown'], ['ultraGodownLanes', 'Truck lanes round the godown'], ['ultraDocks', 'East docks lane + truck strip'], ['ultraHall', 'Inside the hall'], ['ultraRicePark', 'Rice office parking'], ['ultraHub', 'Rice hub · drying floor (all the drying)'], ['ultraBelt', 'Belt to the saila'],
+  ['Rice side', [['ultraRice', 'Rice spine + paddy godown'], ['ultraGodown', 'Paddy godown (was the drying yard)'], ['ultraGodownIn', 'Inside the paddy godown'], ['ultraGodownLanes', 'Truck lanes round the godown'], ['ultraDocks', 'East docks lane + truck strip'], ['ultraHall', 'Inside the hall'], ['ultraRicePark', 'Rice office parking'], ['ultraHub', 'Rice hub · drying floor (all the drying)'], ['ultraBelt', 'Belt to the saila'], ['ultraDryExt', 'Drying floor to the back wall (option)'], ['ultraDryExtS', 'Drying floor to the back wall (option)'],
     ['ultraFarmW', 'Smart farm (rice side)'], ['ultraFarmWGh', 'Inside the greenhouse'], ['ultraFarmGate', 'Hub gate + farm gate'], ['ultraSolar', 'Solar farm + hens']]],
-  ['People + flour side', [['ultraHq', 'Head office (on the front drive)'], ['ultraHqIn', 'Head office · ground floor'], ['ultraHqParking', 'Head office parking'], ['ultraFlour', 'Flour yard · bays · truckers’ rest'], ['ultraFlourPark', 'Flour office parking'], ['ultraSilos', 'Wheat silos (behind the mill)'], ['ultraWheatBelt', 'Wheat belt over the mill'], ['ultraFree', 'Land kept free'], ['ultraRound', 'Roundabout (chowk)'], ['ultraFlats', 'Staff flats + houses'], ['ultraGreen', 'Green belt (houses street)'], ['ultraFarms', 'Smart farms']]],
+  ['People + flour side', [['ultraHq', 'Head office (on the front drive)'], ['ultraHqIn', 'Head office · ground floor'], ['ultraHqParking', 'Head office parking'], ['ultraFlour', 'Flour yard · bays · truckers’ rest'], ['ultraFlourPark', 'Flour office parking'], ['ultraSilos', 'Wheat silos (behind the mill)'], ['ultraWheatBelt', 'Wheat belt over the mill'], ['ultraFree', 'Land kept free'], ['ultraFarmFree', 'Smart farm on the free land (option)'], ['ultraSolarFree', 'Solar farm on the free land (option)'], ['ultraRound', 'Roundabout (chowk)'], ['ultraFlats', 'Staff flats + houses'], ['ultraGreen', 'Green belt (houses street)'], ['ultraFarms', 'Smart farms']]],
 ]]);
 const VARS = [['variants', 'All six'], ['var1', '1 · Petrol pump'], ['var2', '2 · Restaurant + motel'], ['var3', '3 · Market'], ['var4', '4 · Shops + flats'], ['var5', '5 · Godowns + restaurant'], ['var6', '6 · Trade centre + karahi']];
 const LAND_NOTE = {
