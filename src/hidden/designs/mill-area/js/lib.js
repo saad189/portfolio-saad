@@ -717,14 +717,16 @@ export function mergeByMaterial(group) {
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     let cut = !!o.userData.cut, upper = !!o.userData.upper, upper2 = !!o.userData.upper2;     // upper2 (v21): 2nd floor and above of a G+2 building
     let sup = !!o.userData.superOnly, ext = !!o.userData.extOnly, uoff = !!o.userData.ultraOff, uon = !!o.userData.ultraOnly;   // v40: land-mode flags; v48: + Ultra off / only
+    let dx = o.userData.dx || '';                                                         // v61: Ultra drying-floor option ('on' / 'off')
+    for (let p = o.parent; p && p !== group.parent && !dx; p = p.parent) dx = p.userData.dx || '';
     for (let p = o.parent; p && p !== group.parent; p = p.parent) { cut = cut || !!p.userData.cut; upper = upper || !!p.userData.upper; upper2 = upper2 || !!p.userData.upper2; sup = sup || !!p.userData.superOnly; ext = ext || !!p.userData.extOnly; uoff = uoff || !!p.userData.ultraOff; uon = uon || !!p.userData.ultraOnly; }
-    const key = o.material.uuid + (o.castShadow ? 'c' : 'n') + (cut ? 'x' : '') + (upper ? 'u' : '') + (upper2 ? '2' : '') + (sup ? 's' : '') + (ext ? 'e' : '') + (uoff ? 'o' : '') + (uon ? 'U' : '');
-    if (!buckets.has(key)) buckets.set(key, { mat: o.material, cast: o.castShadow, cut, upper, upper2, sup, ext, uoff, uon, geos: [] });
+    const key = o.material.uuid + (o.castShadow ? 'c' : 'n') + (cut ? 'x' : '') + (upper ? 'u' : '') + (upper2 ? '2' : '') + (sup ? 's' : '') + (ext ? 'e' : '') + (uoff ? 'o' : '') + (uon ? 'U' : '') + (dx ? 'd' + dx : '');
+    if (!buckets.has(key)) buckets.set(key, { mat: o.material, cast: o.castShadow, cut, upper, upper2, sup, ext, uoff, uon, dx, geos: [] });
     buckets.get(key).geos.push(g); done.push(o);
   });
   done.forEach(o => o.parent.remove(o));
   for (const b of buckets.values()) {
-    const m = new THREE.Mesh(mergeGeometries(b.geos), b.mat); m.castShadow = b.cast; m.receiveShadow = true; m.userData.cut = b.cut; m.userData.upper = b.upper; m.userData.upper2 = b.upper2; if (b.sup) m.userData.superOnly = true; if (b.ext) m.userData.extOnly = true; if (b.uoff) m.userData.ultraOff = true; if (b.uon) m.userData.ultraOnly = true; group.add(m);
+    const m = new THREE.Mesh(mergeGeometries(b.geos), b.mat); m.castShadow = b.cast; m.receiveShadow = true; m.userData.cut = b.cut; if (b.dx) m.userData.dx = b.dx; m.userData.upper = b.upper; m.userData.upper2 = b.upper2; if (b.sup) m.userData.superOnly = true; if (b.ext) m.userData.extOnly = true; if (b.uoff) m.userData.ultraOff = true; if (b.uon) m.userData.ultraOnly = true; group.add(m);
   }
   const empties = []; group.traverse(o => { if (o !== group && o.isGroup && o.children.length === 0) empties.push(o); });
   empties.forEach(o => o.parent.remove(o));

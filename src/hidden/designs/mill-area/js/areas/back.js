@@ -744,7 +744,7 @@ function smartFarms(on) {
 }
 
 // v29: the farmer's house, moved here from the east block (walled rural house, rooms facing south over a courtyard)
-function farmerHome(sm) {
+export function farmerHome(sm) {
   const h = new THREE.Group(); h.name = 'farmerHome'; sm.add(h);
   const R = { x1: 390, y1: -502, x2: 437, y2: -466 };
   slab(h, [[R.x1, R.y1], [R.x2, R.y1], [R.x2, R.y2], [R.x1, R.y2]], 0.3, M.soil);
@@ -773,7 +773,7 @@ function cow(parent, x, y, heading, color, sc = 1) {
   g.position.copy(P(x, y, 0.3)); g.rotation.y = heading; g.scale.setScalar(sc); parent.add(g);
 }
 // v29: cow + buffalo shed (moved here with the farmer): open-fronted, back wall on the north, fenced dry lot, goat pen
-function cowShed(sm) {
+export function cowShed(sm) {
   const c = new THREE.Group(); c.name = 'cowShed'; sm.add(c);
   const R = { x1: 368, y1: -548, x2: 437, y2: -506 };
   slab(c, [[R.x1, R.y1], [R.x2, R.y1], [R.x2, R.y2], [R.x1, R.y2]], 0.3, M.soil);
@@ -797,7 +797,7 @@ function cowShed(sm) {
 
 // gutter-connected multi-span greenhouse: arched film roofs (ridges north–south), film walls, steel posts + gutters, cooling pads on
 // the north end, exhaust fans on the south end, crops inside
-function greenhouse(parent, r, spans, crop) {
+export function greenhouse(parent, r, spans, crop) {
   const g = new THREE.Group(); parent.add(g);
   const GH = 13, RISE = 6, w = (r.x2 - r.x1) / spans, L = r.y2 - r.y1, cy = (r.y1 + r.y2) / 2;
   const Rr = (w * w / 4 + RISE * RISE) / (2 * RISE), a = Math.asin((w / 2) / Rr);
@@ -847,7 +847,7 @@ function greenhouse(parent, r, spans, crop) {
 }
 
 // walk-in high tunnel (24 ft wide, 12 ft high), ridge north–south, mulched beds inside
-function highTunnel(parent, cx, y1, y2, crop) {
+export function highTunnel(parent, cx, y1, y2, crop) {
   const g = new THREE.Group(); parent.add(g);
   const L = y2 - y1, cy = (y1 + y2) / 2, film = BM().film;
   const tg = new THREE.CylinderGeometry(12, 12, L, 18, 1, true, -Math.PI / 2, Math.PI); tg.rotateX(-Math.PI / 2);

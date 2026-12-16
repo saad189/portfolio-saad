@@ -24,7 +24,8 @@
 import * as THREE from 'three';
 import { M, P, box, boxR, slab, slabR, segBox, cyl, label, tag, trees, truck, car, person, tractor, strut, plants, solarArray, rng,
   shutter, railRect, elevator, mergeByMaterial, freeZone, footpath, FOOTPATH_CARD, panel, rectPts, worldBox, roundRectPts } from '../lib.js';
-import { BM, wall, lamp, fenceRun, flatsBlock, houseUnit, guardPost, roundabout, dryingFloor, cornerGarden, slidingGate, smartFarmWest, greenBelt } from './back.js';
+import { BM, wall, lamp, fenceRun, flatsBlock, houseUnit, guardPost, roundabout, dryingFloor, cornerGarden, slidingGate, smartFarmWest, greenBelt,
+  farmerHome, cowShed, greenhouse, highTunnel } from './back.js';
 import { hqBuilding, paddyGodownFront } from './extended.js';
 import { millHall } from './rice.js';
 import { YARD_R } from './storage.js';
@@ -76,8 +77,11 @@ export const UL = {
   cut: -394,
   hubYS: { super: [-290, -265], cut: [-214, -190] },          // the hub's south lane: Super Ultra / Ultra (as Extended Land's truck lane)
   farmGate: [-275, -265],                                     // Ultra: the rice-side smart farm's road → a gate onto the main road
+  // v61 (Saad): option — the drying floor carried on to the back wall; the old south lane stays as a cross lane (floor's top = its south edge)
+  ext: { super: { south: [-607.4, -583.4], cross: -290 }, cut: { south: [-393.4, -369.4], cross: -214 } },
 };
 // a child group that shows in one of the two Ultra lands only
+const dxGroup = (parent, name, on, card) => { const g = new THREE.Group(); g.name = name; g.userData.dx = on ? 'on' : 'off'; parent.add(g); tag(g, null, card); return g; };   // v61
 const only = (parent, name, which) => { const g = new THREE.Group(); g.name = name; g.userData[which === 'super' ? 'superOnly' : 'extOnly'] = true; parent.add(g); return g; };
 const NOTE = 'Planning estimate at Dec 2026 prices (±40 % until quotations).';
 
@@ -144,6 +148,8 @@ export function build(scene) {
   riceHub(u);
   solar(only(u, 'ultraSuperBehind', 'super'));
   landBehindCut(only(u, 'ultraCutBehind', 'cut'));
+  solarOnFree(only(u, 'ultraFreeSolar', 'super'));                // v61: the option's solar farm, on the free land
+  farmOnFree(only(u, 'ultraFreeFarm', 'cut'));                    // v61: the option's smart farm, on the free land
   flourSide(u);
   silosBehind(u);
   headOffice(u);
@@ -195,10 +201,19 @@ function walls(u) {
   const [s1, s2] = UL.hubYS.super, [c1, c2] = UL.hubYS.cut, [f1, f2] = UL.farmGate;
   wall(wS, [D, UL.round.y + dR], [D, s1]); wall(wS, [D, s2], [D, -190]); [s1, s2].forEach(y => pil(wS, y));
   gateAt(wS, [s1, s2], 'Hub gate (from the roundabout)');
-  slab(wS, [[210.6, -607.4], [220, -607.4], [220, -392], [210.6, -392]], 0.2, M.grass);                    // the strip where the wall stood
+  slab(dxGroup(wS, 'ultraStripSouth', false, WALLS_CARD), [[210.6, -607.4], [220, -607.4], [220, -392], [210.6, -392]], 0.2, M.grass);   // the strip where the wall stood
+  { // v61: with the drying floor carried on to the back wall, the rice side is walled off south of the roundabout too
+    const ws = dxGroup(wS, 'ultraWallSouth', true, WALLS_CARD), T = UL.round, FR = 35;
+    wall(ws, [D, T.y - dR], [D, -607.4]); pil(ws, T.y - dR);
+    slab(ws, [[213.8, -607.4], [220, -607.4], [220, -392], [213.8, -392]], 0.2, M.grass);
+    const a0 = Math.atan2(dR, D - T.x), a1 = Math.atan2(-dR, D - T.x) + 2 * Math.PI, arcP = [];
+    for (let k = 0; k <= 16; k++) { const a = a0 + (a1 - a0) * k / 16; arcP.push([T.x + FR * Math.cos(a), T.y + FR * Math.sin(a)]); }
+    for (let k = 0; k < arcP.length - 1; k++) fenceRun(ws, arcP[k], arcP[k + 1]);
+  }
   wall(wC, [D, UL.round.y + dR], [D, f1]); wall(wC, [D, f2], [D, c1]); [f1, f2, c1, c2].forEach(y => pil(wC, y));
   gateAt(wC, [c1, c2], 'Hub gate (from the main road)');
-  gateAt(wC, [f1, f2], 'Farm gate');
+  gateAt(dxGroup(wC, 'ultraFarmGateOpen', false, WALLS_CARD), [f1, f2], 'Farm gate');
+  wall(dxGroup(wC, 'ultraFarmGateShut', true, WALLS_CARD), [D, f1], [D, f2]);          // v61: walled up with the option (the farm has moved)
   [140, 185].forEach(y => box(w, D - 1, y - 1, D + 1, y + 1, 10, M.brick));
   // v46 (Saad): the flour yard's wall on the main road starts at the first truck bay (y 148), so the mill's north apron is open to the
   // main road (bollards: people, bikes and hand trolleys through, no trucks); one gate from the yard to the head office's walk (x 255–263);
@@ -380,6 +395,7 @@ function riceHub(u) {
     for (let y = -40; y > yS; y -= 80) lamp(ln, 187.8, y, 'E');
     tag(ln, null, hubCard);
     dryingFloor(g, { x1: 28, y1: yF, x2: 186, y2: -25 }, dryCard);                                   // v45 (Saad): all the drying, on the old godown's strip too
+    dryExt(g, k);                                                                                     // v61: the option
   });
   belt(hb);
 }
@@ -402,7 +418,7 @@ function belt(hb) {
 
 // ---------- solar farm (≈690 kWp since v48) + free-range hens, south of the rice hub ----------
 function solar(u) {
-  const S = UL.solar, sf = new THREE.Group(); sf.name = 'ultraSolar'; u.add(sf);
+  const S = UL.solar, sf = new THREE.Group(); sf.name = 'ultraSolar'; sf.userData.dx = 'off'; u.add(sf);          // v61: off with the option
   slab(sf, rectPts(S), 0.12, M.gravel, -0.02);
   // v45: the roundabout takes a bite out of the north-east corner — rows 8–11 end short, the fence follows it 3 ft off its edge
   const T = UL.round, FR = 35, rowEnd = { 8: 190, 9: 190 };                                           // v48: roundabout 18.5 ft further east
@@ -442,10 +458,11 @@ function solar(u) {
 // cow shed + farmer's house along the south wall), its farm road carried on to a 10 ft gate onto the main road; a fence round the
 // roundabout's west side (the rice side stays walled off from the people's road); south of the houses street, a green belt.
 function landBehindCut(c) {
-  smartFarmWest(c, FARM_W_U_CARD);
-  slab(c, [[195, UL.cut + 0.6], [212.6, UL.cut + 0.6], [212.6, -214.4], [195, -214.4]], 0.18, M.grass, -0.05);   // up to the wall along the main road
-  slab(c, [[195, -275], [212.6, -275], [212.6, -265], [195, -265]], 0.28, M.concrete);                          // the farm road → the farm gate
-  segBox(c, [195, -217.6], [212.6, -217.6], 1.2, 3.2, M.hedge, 0.2);
+  const fw = dxGroup(c, 'ultraFarmWHere', false, FARM_W_U_CARD);                                                // v61: off with the option
+  smartFarmWest(fw, FARM_W_U_CARD);
+  slab(fw, [[195, UL.cut + 0.6], [212.6, UL.cut + 0.6], [212.6, -214.4], [195, -214.4]], 0.18, M.grass, -0.05);   // up to the wall along the main road
+  slab(fw, [[195, -275], [212.6, -275], [212.6, -265], [195, -265]], 0.28, M.concrete);                          // the farm road → the farm gate
+  segBox(fw, [195, -217.6], [212.6, -217.6], 1.2, 3.2, M.hedge, 0.2);
   const T = UL.round, FR = 35, D = UL.div, dR = Math.sqrt(FR * FR - (D - T.x) ** 2);
   const a0 = Math.atan2(dR, D - T.x), a1 = Math.atan2(-dR, D - T.x) + 2 * Math.PI, arcP = [];
   for (let k = 0; k <= 16; k++) { const a = a0 + (a1 - a0) * k / 16; arcP.push([T.x + FR * Math.cos(a), T.y + FR * Math.sin(a)]); }
@@ -453,6 +470,102 @@ function landBehindCut(c) {
   fenceRun(c, arcP[arcP.length - 1], [D, UL.cut + 0.6]);
   slab(c, [[213.8, UL.cut + 0.6], [260, UL.cut + 0.6], [260, -363], [213.8, -363]], 0.2, M.grass);              // round the roundabout's south side
   greenBelt(c, { x1: 260, y1: UL.cut, x2: 440, y2: -363 }, GREEN_BELT_U_CARD);
+}
+
+
+// =====================================================================================================================
+// v61 (Saad): option (sidebar ▸ Back of the rice side ▸ Drying floor) — "move the constructions below drying floor to the area of cricket
+// ground (adjusted to size of cricket ground, farm in case of ultra, and solar in case of super ultra) and replace that construction with
+// drying floor (which will get extended till the end)". The drying floor carries on to the back wall; the hub's loop goes round all of it
+// (west + east lanes run on to a new south lane on the back wall; the old south lane stays as a cross lane, with the hub gate). The east
+// lane steps ≈22 ft west past the roundabout. The smart farm (Ultra) / solar farm (Super Ultra) moves to the free land behind the flour
+// mill, laid out again round the silos' corner.
+function dryExt(g, k) {
+  const E = UL.ext[k], [s1, s2] = E.south, yC = E.cross, sm = (s1 + s2) / 2;
+  const x = dxGroup(g, 'ultraDryExt_' + k, true, DRY_EXT_CARD[k]);
+  const ln = new THREE.Group(); ln.name = 'ultraDryExtLanes'; x.add(ln);
+  const sup = k === 'super';
+  // v62 (Saad): "in super ultra, we dont need greenery left of the wall" — paved, and the east lane goes back to the wall past the roundabout
+  slab(ln, [[0.6, s1], [212.6, s1], [212.6, yC], [0.6, yC]], 0.18, sup ? M.concrete : M.grass, -0.05);     // Super: paved where nothing else is; Ultra: grass
+  slabR(ln, { x1: 0.6, y1: s1, x2: sup ? 212.6 : 190, y2: s2 }, 0.24, M.concrete);                         // new south lane along the back wall
+  slabR(ln, { x1: 0.6, y1: s2, x2: 24, y2: yC }, 0.24, M.concrete);                                        // west lane, carried on
+  slab(ln, sup ? [[188.6, yC], [212.6, yC], [212.6, -318], [190, -340.6], [190, -376], [212.6, -398.6], [212.6, s2], [188.6, s2], [188.6, -420.6], [166, -398], [166, -318.6], [188.6, -296]]   // steps west round the roundabout, back to the wall after it
+             : [[188.6, yC], [212.6, yC], [212.6, -318], [190, -340.6], [190, s2], [166, s2], [166, -318.6], [188.6, -296]], 0.24, M.concrete);   // east lane, stepping west round the roundabout
+  slab(ln, [[24, s2], [28, s2], [28, yC], [24, yC]], 0.26, M.grass);
+  const ar = [[190, -318, 'S'], [140, sm, 'W'], [60, sm, 'W'], [12, (s2 + yC) / 2, 'N']];
+  if (sup) ar.push([178, -358, 'S'], [200.6, -430, 'S'], [200.6, -510, 'S'], [12, -470, 'N'], [12, -540, 'N']); else ar.push([178, (-340.6 + s2) / 2, 'S']);
+  arrows(ln, ar);
+  for (let y = -360; y > s2 + 10; y -= 80) lamp(ln, y > -400 ? 164.7 : 187.3, y, 'E');
+  truck(ln, 110, sm, Math.PI / 2, true); truck(ln, sup ? 200.6 : 178, sup ? -455 : -352, Math.PI, false);
+  label(ln, 'Cross lane (the old south lane) · short loop', 100, yC + 12.5, 2, 'road', 2);
+  label(ln, 'New south lane · round the whole floor', 95, sm, 2, 'road', 2);
+  tag(ln, null, HUB_EXT_CARD[k]);
+  dryingFloor(x, { x1: 28, y1: s2, x2: 163.4, y2: yC }, DRY_EXT_CARD[k], 'Drying floor · carried on to the back wall');
+  slab(x, [[163.4, -318.6], [186, -296], [186, yC], [163.4, yC]], 0.3, M.concrete);                          // beside the east lane's straight run
+  box(x, 185, -296, 186, yC, 0.35, M.steelDark, 0, false);
+  if (yC - -296 > 30) for (let xx = 166.5; xx + 8 < 185; xx += 11) box(x, xx, -292, xx + 8, yC - 6, 0.35, M.paddy, 0.3, false);
+  if (sup) {                                                                                                  // v62: the floor widens to x 186 where the lane is back at the wall
+    slab(x, [[163.4, -398], [186, -420.6], [186, s2], [163.4, s2]], 0.3, M.concrete);
+    box(x, 185, s2, 186, -420.6, 0.35, M.steelDark, 0, false);
+    for (let xx = 166.5; xx + 8 < 185; xx += 11) box(x, xx, s2 + 6, xx + 8, -426, 0.35, M.paddy, 0.3, false);
+  }
+}
+// Super Ultra: the solar farm + hens on the free land (≈350 kWp, was ≈690 behind the hub)
+function solarOnFree(c) {
+  const sf = dxGroup(c, 'ultraSolarOnFree', true, SOLAR_FREE_CARD);
+  const L = [[242, -224], [434, -224], [434, -108], [350, -108], [350, -10], [242, -10]];
+  slab(sf, L, 0.12, M.gravel, -0.02);
+  const rows = [[-213, 246, 430], [-186.5, 246, 430], [-160, 246, 430], [-133.5, 246, 430], [-92, 246, 346], [-65.5, 246, 346], [-39, 246, 346]];
+  rows.forEach(([yc, x1, x2]) => {
+    solarArray(sf, (x1 + x2) / 2, yc, 6.9, x2 - x1, 15.6, 0.35, 0);
+    for (let xx = x1 + 2; xx <= x2 - 1; xx += 14) { box(sf, xx - .2, yc - 6.6, xx + .2, yc - 6.2, 4.4, M.steel); box(sf, xx - .2, yc + 6.2, xx + .2, yc + 6.6, 9.6, M.steel); }
+  });
+  for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length]; if (i === L.length - 1) { fenceRun(sf, a, [242, -106]); fenceRun(sf, [242, -120], b); } else fenceRun(sf, a, b); }
+  slab(sf, [[238.4, -120], [242, -120], [242, -106], [238.4, -106]], 0.2, M.gravel);                          // gate onto the main road
+  box(sf, 246, -24, 292, -13, 9, M.cladWhite); box(sf, 245.5, -24.5, 292.5, -12.5, 0.5, M.roof, 9); box(sf, 266, -24.2, 272, -23.9, 7, M.steelDark, 0.2);   // poultry house + egg room
+  box(sf, 300, -24, 320, -14, 10, M.brick); box(sf, 299.6, -24.4, 320.4, -13.6, 0.5, M.slab, 10);           // inverter room
+  box(sf, 324, -23, 334, -15, 7, M.steelDark); for (let xx = 325; xx < 334; xx += 1.5) box(sf, xx - .2, -23.6, xx + .2, -14.4, 6, M.steel);
+  cyl(sf, 341, -19, 3, 6, M.tarpGreen, 0, 14);
+  const hens = [], rh = rng(94);
+  for (let i = 0; i < 260; i++) {
+    const xx = 245 + rh() * 186, y = -222 + rh() * 210;
+    if ((xx > 348 && y > -110) || y > -30) continue;
+    hens.push([xx, y, 0.7, 0.55, 0.6, 0.8, rh() < 0.6 ? '#f2efe6' : (rh() < .5 ? '#a0522d' : '#c8742f')]);
+  }
+  plants(sf, hens, 'ball');
+  [[280, -199.75], [360, -173.25], [410, -146.75], [300, -78.75]].forEach(([xx, y]) => {
+    box(sf, xx - 5, y - 3.6, xx + 5, y + 3.6, 0.5, M.wood, 0); box(sf, xx - 4.6, y - 3.2, xx + 4.6, y + 3.2, 3, M.wood, 0.5);
+    const r1 = box(sf, xx - 5.3, y - 3.9, xx + 5.3, y + 0.2, 0.3, M.roof, 4.2); r1.rotation.x = 0.5; const r2 = box(sf, xx - 5.3, y - 0.2, xx + 5.3, y + 3.9, 0.3, M.roof, 4.2); r2.rotation.x = -0.5;
+  });
+  person(sf, 296, -28, 0.1); person(sf, 330, -150, 0.1, M.kurta3);
+  label(sf, 'Solar farm · ≈345 kWp + hens (moved here)', 338, -166, 15, 'major', 1);
+  label(sf, 'Poultry house · egg room', 269, -18, 12, '', 2);
+}
+// Ultra: the rice-side smart farm on the free land, laid out again round the silos' corner (same buildings)
+function farmOnFree(c) {
+  const fm = dxGroup(c, 'ultraFarmOnFree', true, FARM_FREE_CARD);
+  slab(fm, [[240, -226], [436, -226], [436, -108], [350, -108], [350, -6], [240, -6]], 0.18, M.grass, -0.05);
+  slab(fm, [[238.4, -184], [434, -184], [434, -174], [238.4, -174]], 0.28, M.concrete);                    // farm road off the main road
+  ['capsicum', 'cucumber', 'strawberry', 'chilli', 'capsicum'].forEach((crop, i) => highTunnel(fm, 258 + i * 34, -224, -188, crop));
+  greenhouse(fm, { x1: 244, y1: -170, x2: 344, y2: -112 }, 4, 'tomato');
+  slab(fm, [[352, -174], [406, -174], [406, -172], [352, -172]], 0.3, M.concrete);
+  box(fm, 352, -172, 406, -142, 14, M.cladWhite); box(fm, 351.5, -172.5, 406.5, -141.5, 0.6, M.slab, 14);   // packhouse + cold room (vans load from the road)
+  shutter(fm, 366, -172, 'S', 10, 10, true); box(fm, 386, -172.25, 392, -172, 8, M.steelDark, 0.3);
+  const ps = new THREE.Mesh(new THREE.PlaneGeometry(26, 2.6), BM().packSign); ps.position.copy(P(379, -172.8, 12)); fm.add(ps);
+  solarArray(fm, 379, -157, 15.6, 48, 22, 0.15, 0);
+  box(fm, 412, -170, 430, -150, 10, M.brick); box(fm, 411.6, -170.4, 430.4, -149.6, 0.5, M.slab, 10);      // control room
+  box(fm, 412, -147, 419, -140, 5, M.steelBlue); [[421.5, -144], [424.2, -144], [426.9, -144]].forEach(([xx, y], k) => cyl(fm, xx, y, 1.1, 4, [M.whitePaint, M.tarpGreen, M.steelBlue][k], 0, 12));
+  cyl(fm, 420, -124, 11, 6, M.concrete, 0, 36); const wd = new THREE.Mesh(new THREE.CircleGeometry(10.3, 36), M.water); wd.rotation.x = -Math.PI / 2; wd.position.copy(P(420, -124, 5.8)); fm.add(wd);
+  cyl(fm, 434, -152, 0.25, 18, M.steel, 0, 8); box(fm, 431, -152.2, 437, -151.8, 0.2, M.steel, 16);       // weather mast
+  for (let k = 0; k < 3; k++) { box(fm, 318 + k * 7.5, -100, 325 + k * 7.5, -73, 2.5, M.wood, 0.2); box(fm, 318.4 + k * 7.5, -99.6, 323.6 + k * 7.5, -73.4, 0.4, M.bedSoil, 2.4); }
+  const cw = new THREE.Group(); cw.position.set(-124, 0, -448); fm.add(cw); cowShed(cw);                    // 368–437 × −548..−506 → 244–313 × −100..−58
+  const fh = new THREE.Group(); fh.position.set(-94, 0, -452); fm.add(fh); farmerHome(fh);                 // 390–437 × −502..−466 → 296–343 × −50..−14
+  slab(fm, [[344.5, -174], [350, -174], [350, -14], [344.5, -14]], 0.24, M.gravel);                        // path from the road to the shed + house
+  person(fm, 300, -179, 0.28, M.kurta3); person(fm, 370, -177, 0.28, M.kurta2);
+  car(fm, 379, -179, Math.PI / 2, 0xffffff);
+  label(fm, 'Smart farm · moved to the free land', 300, -150, 28, 'major', 1);
+  label(fm, 'High tunnels · 5', 326, -206, 16, '', 2);
+  label(fm, 'Packhouse + cold room', 379, -157, 22, '', 2);
 }
 
 // ---------- flour side: flour road + gate + weighbridges, yard with 2 × 2 silos, intake pit, truck bays, north apron ----------
@@ -627,7 +740,7 @@ function headOffice(u) {
 // ---------- behind the flour mill: land kept free, staff flats (30 ft east), 5 houses + corner garden + guard post on the houses street ----------
 function backEast(u) {
   const be = new THREE.Group(); be.name = 'ultraBackEast'; u.add(be);
-  const fr = new THREE.Group(); fr.name = 'ultraFree'; be.add(fr);
+  const fr = new THREE.Group(); fr.name = 'ultraFree'; fr.userData.dx = 'off'; be.add(fr);                          // v61: off with the option
   const FR = UL.free, cx = 296, cy = -150;                                                // v54: pitch moved west — the silos take the north-east corner
   slab(fr, rectPts(FR), 0.18, M.grass, -0.05);
   slab(fr, [[cx - 5, cy - 33], [cx + 5, cy - 33], [cx + 5, cy + 33], [cx - 5, cy + 33]], 0.22, M.straw, -0.02);
@@ -668,6 +781,7 @@ const LAND_CARD = {
     rows: [
       ['Land to buy (FBR 2024 residential rate, Rs 634–846 per sq ft)', 'Rs 21.7–28.9 cr for ≈342,000 sq ft · the front piece is on the highway and may be valued higher (commercial); get local quotes'],
       ['Build cost (all of it, over several years)', '≈ Rs 51.3–77.8 cr (v57), plus the land and whatever stands in the highway block'],
+      ['v61 option: drying floor to the back wall, solar farm (≈345 kWp) on the free land', '≈ Rs 50.9–78.1 cr in all (floor + lanes + wall Rs 2.1–3.6 cr, the solar farm Rs 2.4–3.2 cr less) · ≈82,000 sq ft of drying, half the solar (v62)'],
       ['— roads + truck yards ≈128,000 sq ft of new concrete @ Rs 300–550 (v54: + the front drive and car lane; v57: the godown’s apron squared off)', 'Rs 3.8–7 cr'],
       ['— walls ≈4,600 ft new @ Rs 6,000–9,000 per ft (boundary, the walls along the main road + the front drive, flour yard, head office, highway block)', 'Rs 2.75–4.15 cr'],
       ['— car gate + car lane beside the rice gate, front drive (v54; paving in roads)', 'Rs 0.12–0.25 cr'],
@@ -743,6 +857,35 @@ const GODOWN_LANES_CARD = {
   name: 'Truck lanes round the paddy godown · Ultra + Super Ultra', status: 'new', size: '24 ft on the north, east and south · ≈16 ft apron + the 24 ft spine on the west', area: '≈13,500 sq ft of lanes (the old yard’s concrete, squared off to the walls)', round: 57,
   notes: 'v57 (Saad): every side of the godown has room for a truck to pass. One-way, clockwise: trucks turn off the spine (or come straight on from the in-scale) into the north lane, run east along the godown’s north end, south down the east side between the godown and the wall to the people’s road, and west along the south end beside the rice office, back onto the spine. 24 ft wide, so a truck standing at an end door leaves ≈15 ft for another to pass. On the west the ≈16 ft apron is for trucks standing at the three doors; the spine beside it carries the passing traffic. The apron is now square and runs out to the walls (it had rounded corners and stopped ≈3 ft short), so the corners are as wide as the lanes.',
   finance: { rows: [['Build cost', 'in “roads + truck yards” on the land card (the old yard’s concrete; ≈1,250 sq ft more)']], note: NOTE } };
+// v61 (Saad): the drying-floor option — "move the constructions below drying floor to the area of cricket ground … and replace that
+// construction with drying floor (which will get extended till the end)"
+const OPT61 = 'Sidebar ▸ Ultra options ▸ Drying floor ▸ “To the back wall”.';
+const DRY_EXT_CARD = {
+  super: { name: 'Drying floor carried on to the back wall · Super Ultra (option)', status: 'new', size: '135 × 293 ft (x 28–163, y −583..−290), 158 ft wide south of the roundabout', area: '≈44,050 sq ft more · ≈82,000 sq ft of drying in all', round: 62,
+    notes: 'v61 (Saad): ' + OPT61 + ' Where the solar farm + hens stood, the drying floor carries on south to the back wall; the solar farm goes to the land kept free behind the flour mill (the cricket ground). The old south lane stays as a cross lane (with the hub gate onto the main road), so the floor is in two pieces: the first 158 × 240 ft one by the hall and this one, ≈23 ft narrower only beside the roundabout, where the east lane steps west round it; south of it the lane is back on the wall and the floor is the full 158 ft (v62). Concrete, drains on both long edges; trolleys tip from the west lane, the new south lane along the back wall, the cross lane and the east lane. Dried paddy is bagged and trucked up the spine, or tipped into the pit at the north-west corner of the first floor.',
+    storage: { capacity: '≈ 130–215 t of wet paddy a day (both floors)', rows: [['Drying capacity', '≈ 130–215 t of wet paddy per sunny day (spread 3–5 cm deep), a little over twice as much as without the option'], ['This floor', '≈ 70–116 t a day']] },
+    finance: { rows: [['Build cost', 'Rs 1.32–2.2 cr'], ['— ≈44,050 sq ft of floor concrete with drains @ Rs 300–500', 'Rs 1.32–2.2 cr'], ['Lanes round it', 'on the hub lanes card'], ['In place of', 'the solar farm here (it moves to the free land, at half the size)']], note: NOTE } },
+  cut: { name: 'Drying floor carried on to the back wall · Ultra Extended Land (option)', status: 'new', size: '135 × 155 ft (x 28–163, y −369..−214) + a 23 ft strip by the east lane', area: '≈23,150 sq ft more · ≈49,200 sq ft of drying in all', round: 61,
+    notes: 'v61 (Saad): ' + OPT61 + ' Where the rice-side smart farm stood, the drying floor carries on south to the back wall on the red line; the smart farm goes to the land kept free behind the flour mill (the cricket ground). The old south lane stays as a cross lane (with the hub gate onto the main road), so the floor is in two pieces: the first 158 × 165 ft one by the hall and this one, which runs out to x 186 by the east lane and steps in ≈23 ft where the east lane bends west round the roundabout. Concrete, drains on both long edges; trolleys tip from every side. The farm gate in the wall along the main road is walled up.',
+    storage: { capacity: '≈ 78–130 t of wet paddy a day (both floors)', rows: [['Drying capacity', '≈ 78–130 t of wet paddy per sunny day (spread 3–5 cm deep), ≈1.9 × without the option'], ['This floor', '≈ 37–61 t a day']] },
+    finance: { rows: [['Build cost', 'Rs 0.69–1.16 cr'], ['— ≈23,150 sq ft of floor concrete with drains @ Rs 300–500', 'Rs 0.69–1.16 cr'], ['Lanes round it', 'on the hub lanes card'], ['In place of', 'the smart farm here (it moves to the free land, the same buildings)']], note: NOTE } },
+};
+const HUB_EXT_CARD = {
+  super: { name: 'Rice hub lanes round the longer floor · Super Ultra (option)', status: 'infra', size: '24 ft: new south lane on the back wall, west lane and east lane carried on', area: '≈21,050 sq ft more (lanes + paving)', round: 62,
+    notes: 'v61 (Saad): ' + OPT61 + ' The one-way loop (clockwise, traffic keeps left) now goes round the whole floor: down the east lane, which steps ≈22 ft west past the roundabout (1–3 ft clear of the fence round it) and back to the wall after it, west along a new south lane on the back wall and north up the west lane to the spine. The old south lane stays as a cross lane, so a trolley can tip on the first floor and go round the short loop, and the hub gate onto the main road still opens at its east end. A 9 ft wall now runs along the main road south of the roundabout (where the solar farm’s fence was), with a fence round the roundabout’s west side. v62 (Saad): no grass left of the wall — what the lanes and the floor leave by the roundabout is paved.',
+    finance: { rows: [['Build cost', 'Rs 0.77–1.38 cr'], ['— ≈21,050 sq ft of lanes + paving @ Rs 300–550', 'Rs 0.63–1.16 cr'], ['— ≈217 ft of wall @ Rs 6,000–9,000 + ≈145 ft of fence round the roundabout', 'Rs 0.14–0.22 cr']], note: NOTE } },
+  cut: { name: 'Rice hub lanes round the longer floor · Ultra Extended Land (option)', status: 'infra', size: '24 ft: new south lane on the back wall, west lane and east lane carried on', area: '≈12,400 sq ft more', round: 61,
+    notes: 'v61 (Saad): ' + OPT61 + ' The one-way loop (clockwise, traffic keeps left) now goes round the whole floor: down the east lane, which steps ≈22 ft west past the roundabout (≈1–3 ft clear of the fence round it), west along a new south lane on the back wall (the red line) and north up the west lane to the spine. The old south lane stays as a cross lane, so a trolley can tip on the first floor and go round the short loop, and the hub gate onto the main road still opens at its east end. The farm gate is walled up.',
+    finance: { rows: [['Build cost', 'Rs 0.38–0.69 cr'], ['— ≈12,400 sq ft of lanes @ Rs 300–550', 'Rs 0.37–0.68 cr'], ['— the farm gate walled up', 'Rs 0.01 cr']], note: NOTE } },
+};
+const SOLAR_FREE_CARD = {
+  name: 'Solar farm + free-range hens on the free land · Super Ultra (option)', status: 'new', size: '192 × 214 ft less the silos’ corner · 4 rows of 184 ft + 3 of 100 ft', area: '≈32,900 sq ft inside the fence', round: 61,
+  notes: 'v61 (Saad): ' + OPT61 + ' The solar farm moves from behind the rice hub to the land kept free behind the flour mill (the cricket ground goes), fitted to it: four south-facing rows across the whole width, three shorter ones west of the silos’ corner. Two panels high and raised, so hens range underneath, as before. ≈1,036 ft of rows ≈ 530 × 650 W ≈ 345 kWp — half of the ≈690 kWp it was. Poultry house + egg room, inverter room and transformer along the north fence; a gate onto the main road (no truck needs it). It is on the people’s side now, so the panel-washing tanker and the egg van use the main road, not the rice hub.',
+  finance: { rows: [['Build cost', 'Rs 2.52–3.31 cr (was Rs 4.95–6.5 cr behind the hub)'], ['— ≈345 kWp turnkey @ Rs 70–90 per W (raised mounting)', 'Rs 2.42–3.11 cr'], ['— poultry: coops, house + egg room, birds (fewer)', 'Rs 0.1–0.2 cr'], ['Output', '≈ 465–500 MWh a year (was ≈ 935–1,005)'], ['Saving if used in the mills', '≈ Rs 1.15–1.6 cr a year (was ≈ Rs 2.3–3.2 cr)']], note: NOTE } };
+const FARM_FREE_CARD = {
+  name: 'Smart farm on the free land · Ultra Extended Land (option)', status: 'new', size: '196 × 220 ft less the silos’ corner (86 × 102 ft)', area: '≈34,300 sq ft (≈0.79 acre; was ≈37,500 behind the hub)', round: 61,
+  notes: 'v61 (Saad): ' + OPT61 + ' The rice-side smart farm moves from behind the rice hub to the land kept free behind the flour mill (the cricket ground goes), laid out again round the silos’ corner with the same buildings. A 10 ft farm road runs east off the main road: 5 high tunnels south of it (36 ft long, were 40); north of it the smart greenhouse (4 spans, 100 × 58 ft, was 100 × 71), the packhouse + cold room on the road (panels on its roof), the control room with the RO + fertigation skid, the reservoir and a weather mast; past them, by the flour mill, compost beds, the cow + buffalo shed and the farmer’s house, reached by a path up from the road. Now it is on the people’s side, its vans use the main road with no gate in a wall, and the rice side keeps no farm at all.',
+  finance: { rows: [['Build cost', 'as before (Rs 1.0–1.82 cr for the farm itself; the shed + house on their own cards)'], ['— the farm gate and the fence round the roundabout', 'not needed for the farm (the fence stays, the gate is walled up)'], ['Returns', '≈ Rs 0.14–0.33 cr a year (a slightly smaller greenhouse)']], note: NOTE } };
 const DRY_CARD = {
   name: 'Drying floor · all the drying (rice hub) · Super Ultra', status: 'new', size: '158 × 240 ft', area: '≈37,900 sq ft', round: 45,
   notes: 'v45 (Saad): all the drying, as in Extended and Super Extended Land — the floor takes the strip of the v43 godown (moved to the front, where the drying yard was). Concrete, drains on both long edges, inside the hub’s one-way loop, so trolleys tip from every side. Dried paddy goes into the tipping pit at the north-west corner and up the belt straight to the saila, or is bagged and trucked up the spine to the godown. ≈37,900 sq ft against ≈41,700 before (yard + floor).',
@@ -819,6 +962,7 @@ const LAND_CARD_C = {
     rows: [
       ['Land to buy (FBR 2024 residential rate, Rs 634–846 per sq ft)', 'Rs 15.7–21 cr for ≈247,800 sq ft · the front piece is on the highway and may be valued higher (commercial); get local quotes'],
       ['Build cost (all of it, over several years)', '≈ Rs 45.2–69.4 cr (v57), plus the land and whatever stands in the highway block'],
+      ['v61 option: drying floor to the back wall, smart farm on the free land', '≈ Rs 46.2–71.2 cr in all (floor + lanes Rs 1.05–1.85 cr, less the free land’s grass) · ≈49,200 sq ft of drying'],
       ['— roads + truck yards ≈124,000 sq ft of new concrete @ Rs 300–550 (v54: + the front drive and car lane; v57: the godown’s apron squared off)', 'Rs 3.7–6.8 cr'],
       ['— walls ≈4,170 ft new @ Rs 6,000–9,000 per ft (boundary on the red line, the walls along the main road + the front drive, flour yard, head office, highway block)', 'Rs 2.5–3.75 cr'],
       ['— car gate, rice gate yard, flour gate + road (v54)', 'Rs 2.32–3.85 cr (as Super Ultra)'],
