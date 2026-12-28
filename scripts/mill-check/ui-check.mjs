@@ -9,9 +9,11 @@ try {
   // look at one marker with a card above it, free of anything in front, and click its middle
   for (const model of ['truck', 'car', 'tractor', 'watertank', 'acunit']) {
     const spot = await s.p.evaluate(async (model) => {
+      const { Raycaster } = await import('three');
       const V = __camera.position.constructor, up = (o) => { while (o && !o.userData.info) o = o.parent; return o; }, seen = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
       for (const e of __props.entries.filter(e => e.model === model && seen(e.p) && up(e.p))) {
         const c = e.c.clone(); __cam([c.x + 40, c.y + 45, c.z + 40], c.toArray()); await new Promise(r => setTimeout(r, 120)); __camera.updateMatrixWorld();
+        const far = __camera.position.distanceTo(c), ray = new Raycaster(__camera.position, c.clone().sub(__camera.position).normalize(), 0, far - 9); if (ray.intersectObject(__scene, true).some(h => h.object.isMesh && !h.object.isInstancedMesh && seen(h.object))) continue;   // a roof in front
         const v = c.clone().project(__camera), r = __renderer.domElement.getBoundingClientRect(), x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; if (document.elementFromPoint(x, y)?.closest('#hud,#info,button')) continue;
         return { x, y, want: up(e.p).userData.info.name, c: c.toArray() };
       }

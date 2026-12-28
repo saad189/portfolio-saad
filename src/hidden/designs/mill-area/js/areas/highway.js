@@ -304,7 +304,7 @@ const ITEM = {
   zebra: (g, r, v, it) => zebra(g, it.x1, it.y1, it.x2, it.y2, it.along),
   loading: (g, r, v, it) => loadingBay(g, it.x1, it.y1, it.x2, it.y2),
   lamps: (g, r, v, it) => it.list.forEach(([x, y]) => lamp(g, x, y)),
-  vehicle: (g, r, v, it) => it.kind === 'tanker' ? tanker(g, it.x, it.y, it.rot) : it.kind === 'truck' ? truck(g, it.x, it.y, it.rot, it.load) : car(g, it.x, it.y, it.rot, it.col ?? 0xffffff, { z: it.z }),
+  vehicle: (g, r, v, it) => it.kind === 'tanker' ? tanker(g, it.x, it.y, it.rot) : it.kind === 'truck' ? truck(g, it.x, it.y, it.rot, it.load) : car(g, it.x, it.y, it.rot, it.col ?? 0xffffff, { z: it.z, idle: it.idle }),
   arrow: (g, r, v, it) => arrow(g, it.x, it.y, it.rot),
   label: (g, r, v, it) => label(g, it.text, it.x, it.y, it.h, it.cls, it.tier),
   sign: (g, r, v, it) => {
@@ -317,8 +317,9 @@ const ITEM = {
 // what stood in something else: 'design x,y' → its new place
 const MOVE = {
   '1 372,482': { x: 380, y: 492, rot: -Math.PI / 2, z: 1 },                                          // through the wall of the service bays → on the low lift
-  '5 173,518': { t: 162, d: 48 }, '5 196,525': { t: 186, d: 61.8 },                                  // on the fuel island → in the lanes beside it
+  '5 173,518': { t: 162, d: 48, idle: 'pump5' }, '5 196,525': { t: 186, d: 61.8 },                                  // on the fuel island → in the lanes beside it
   '7 163,524': { x: 156.5, y: 503 }, '7 183,499': { x: 190.4, y: 499 },
+  '1 217,548': { x: 217.38, y: 548.37, idle: 'pump1' }, '4 192,531': { x: 192, y: 531, idle: 'pump4' },   // js/work/ultra.js has a car come to these pumps instead
   '3 243,520': { x: 247.6, y: 519 }, '3 243,470': { x: 247.6, y: 468 },                              // lamps in the middle of the walk
 };
 // the items with MOVE applied, and no tree in a sign or in the mosque

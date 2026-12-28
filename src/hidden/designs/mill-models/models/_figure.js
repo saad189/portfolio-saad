@@ -19,6 +19,7 @@ const orth = (v, t) => v.addScaledVector(t, -v.dot(t)).normalize();
 const table = (T, y, k) => { let i = 0; while (i < T.length - 2 && y > T[i + 1][0]) i++; const g = j => T[clamp(j, 0, T.length - 1)], a = T[i], b = T[i + 1], h = b[0] - a[0], u = clamp((y - a[0]) / h), m = (p, q) => (q[k] - p[k]) / ((q[0] - p[0]) || 1), m0 = m(g(i - 1), b) * h, m1 = m(a, g(i + 2)) * h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a[k] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * b[k] + (u3 - u2) * m1; };
 
 // a sheet or closed body: fn(i, j) → [Vector3, colour, u, v] or null (a hole). Normals are shared where points meet; the outside is away from `from`.
+// grid.all = true keeps the triangles without a size too, so that a figure has the same corners in every pose (js/work/people.js of the compound)
 export function grid(g, nu, nv, fn, { from, material } = {}) {
   const P = [], K = [], U = [], id = [], keys = new Map(), N = [], idx = [], mid = V(); let n = 0;
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
@@ -27,7 +28,7 @@ export function grid(g, nu, nv, fn, { from, material } = {}) {
     id.push(keys.get(k)); P.push(p); K[P.length - 1] = col(c); U[P.length - 1] = [u, v]; mid.add(p); n++;
   }
   from = from ?? mid.divideScalar(n); let out = 0; const e = V(), f = V();
-  const tri = (a, b, c) => { if (id[a] < 0 || id[b] < 0 || id[c] < 0 || id[a] === id[b] || id[b] === id[c] || id[a] === id[c]) return; e.subVectors(P[b], P[a]).cross(f.subVectors(P[c], P[a])); [a, b, c].forEach(x => N[id[x]].add(e)); out += e.dot(f.addVectors(P[a], P[b]).add(P[c]).divideScalar(3).sub(from)); idx.push(a, b, c); };
+  const tri = (a, b, c) => { if (id[a] < 0 || id[b] < 0 || id[c] < 0 || !grid.all && (id[a] === id[b] || id[b] === id[c] || id[a] === id[c])) return; e.subVectors(P[b], P[a]).cross(f.subVectors(P[c], P[a])); [a, b, c].forEach(x => N[id[x]].add(e)); out += e.dot(f.addVectors(P[a], P[b]).add(P[c]).divideScalar(3).sub(from)); idx.push(a, b, c); };
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, c = a + nu + 1; tri(a, a + 1, c); tri(a + 1, c + 1, c); }
   if (out < 0) { for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]]; N.forEach(v => v.negate()); }
   N.forEach(v => v.normalize());

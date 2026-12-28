@@ -24,7 +24,7 @@ export const STAGES = [
   { name: 'Planning', when: '2026', steps: [
     { name: 'Measure the site and draw the first plan', status: 'done' },
     { name: 'Roadmaps for both mills', status: 'done', note: 'MashAllah 2026–2033 and Al-Sadiq 2026–2031.' },
-    { name: '2D plans and 3D model', status: 'done', note: 'Version 63, covering five land sizes.' },
+    { name: '2D plans and 3D model', status: 'done', note: 'Version 64, covering five land sizes.' },
   ] },
   { name: 'Stage 1 · Records and permits', when: 'First 6 months', go: 'Every truck at the gate has gone through the system for 8 weeks, rice recovery is known for each batch, and the boiler and food authority papers are on file.', steps: [
     { name: 'Rice mill: put all stock and yield on Mill Manager', status: 'todo', cost: [0.02, 0.08], paid: [] },

@@ -1,7 +1,7 @@
 // Context: farmland, Sargodha–Gujrat Road, boundary wall + gate, compound ground, internal roads, weighbridge (v20: end of the main road).
 import * as THREE from 'three';
 import { SITE, ytop } from '../site.js';
-import { M, P, box, boxR, slab, slabR, segBox, label, tag, trees, truck, rectPts, roundRectPts, rng, cyl, worldBox, place, roadArrow, decal } from '../lib.js';
+import { M, P, box, boxR, slab, slabR, segBox, boom, label, tag, trees, truck, rectPts, roundRectPts, rng, cyl, worldBox, place, roadArrow, decal } from '../lib.js';
 import { YARD_R } from './storage.js';
 
 export function build(scene) {
@@ -74,7 +74,7 @@ export function build(scene) {
   leaf(gA[0] + 1.8, gA[1], fa - 1.35); leaf(gB[0] - 1.8, gB[1], fa + Math.PI + 1.35);
   // boom barrier + guard room just inside, CCTV/light pole, painted speed breaker
   box(gateG, 195.6, 568.5, 197, 570, 4, M.yellow);
-  for (let i = 0; i < 7; i++) box(gateG, 197 + i * 3, 569, 200 + i * 3, 569.5, 0.4, i % 2 ? M.whitePaint : M.trimRed, 3.6);
+  boom(gateG, 197, 218, 569.25, 7);
   box(gateG, 183, 560, 193.5, 570.5, 9, M.house); box(gateG, 182.6, 559.6, 193.9, 570.9, 0.6, M.slab, 9);
   box(gateG, 193.5, 563, 193.8, 567.5, 4, M.glass, 3.5);
   place(gateG, 'lamp', 198, 576, 0.25, { variant: 'single arm', heading: -Math.PI / 2, height: 22 });
@@ -117,11 +117,11 @@ export function build(scene) {
   const c = new THREE.Mesh(worldBox(cab.x2 - cab.x1, 10, cab.y2 - cab.y1), [M.cabin, M.cabin, M.slab, M.slab, M.cabin, M.cabin]);
   c.position.copy(P((cab.x1 + cab.x2) / 2, (cab.y1 + cab.y2) / 2, 5.28)); c.castShadow = true; wb.add(c);
   box(wb, cab.x1 - 1, cab.y1 - 1, cab.x2 + 1, cab.y2 + 1, 0.5, M.trimRed, 10.28);
-  box(wb, 195.6, 93, 197, 94.4, 4, M.yellow, 0.28); for (let i = 0; i < 6; i++) box(wb, 197 + i * 3, 93.4, 200 + i * 3, 93.9, 0.4, i % 2 ? M.whitePaint : M.trimRed, 3.6);   // boom barrier at the entry
+  box(wb, 195.6, 93, 197, 94.4, 4, M.yellow, 0.28); boom(wb, 197, 215, 93.65, 6);   // boom barrier at the entry
   cyl(wb, 217.5, 94, 0.25, 9, M.steel, 0.28, 8); box(wb, 216.9, 93.7, 218.1, 94.3, 2.4, M.steelDark, 9.3);                           // traffic light
   [[209.5, 97, Math.PI], [209.5, 22, Math.PI], [196, 10, Math.PI / 2]].forEach(([x, y, r]) => roadArrow(wb, x, y, r, 0.31));
-  truck(wb, 209.5, 60, Math.PI, true, { z: 0.45 });
-  place(wb, 'man', 200, 48, 0.28, { variant: 'standing', heading: -Math.PI / 2 });                         // the driver, waiting for his weight
+  truck(wb, 209.5, 60, Math.PI, true, { z: 0.45, idle: 'paddy trolley' });
+  place(wb, 'man', 200, 48, 0.28, { variant: 'standing', heading: -Math.PI / 2, idle: 'paddy trolley' });                         // the driver, waiting for his weight
   decal(wb, 209.5, 90, 9, 12, 'tracks', 0, 0.3); decal(wb, 209.5, 23, 9, 9, 'tracks', 0, 0.3); decal(wb, 200, 82, 7, 9, 'dust', 0, 0.3);
   tag(wb, bay, { name: 'Weighbridge (moved to the end of the main road)', status: 'relocated', size: 'Platform 11 × 60 ft · bay 24 × 76 ft', notes: 'v20: moved from the front zone to the south end of the main road, between the finished-goods godown and the flour mill, so it stays put whatever the front zone becomes (hybrid or any variation). Pit-type platform almost flush with the road, yellow guide kerbs, boom barrier and traffic light at the entry, operator cabin on the west side with a window onto the platform. Traffic is one-way: trucks and trolleys cross southbound, then turn west into the back lane behind finished goods, north up the west lane and east along the east–west lane back to the main road — so nobody reverses. The rice office’s despatch + weighbridge clerks are now ≈60 ft away. Trade-offs: harvest trolleys drive the length of the main road to weigh and back up to the drying loop (the front holding area still buffers them), and a truck waiting for the bridge stands at the east–west lane mouth, so release trolleys from the holding area one at a time. Empty trucks weigh again on the way out.', round: 20 });
   label(wb, 'Weighbridge', 209.5, 58, 4, 'major', 1);

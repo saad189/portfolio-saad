@@ -24,9 +24,9 @@ function peakedCap(F, c) {
   if (!lod) grid(g, 8, 1, (i, j) => { const q = i / 4 * PI, p = S(0, .11, .05); return [W(V(cos(q) * .04 * j, .22 + sin(q) * .05 * j, p.z + (j ? .012 : 0))), j ? 0x9a7a2e : 0xd9b95a]; }, { from: J.head });
 }
 
-export function build({ variant = variants[0], lod = 0, seed = 1 } = {}) {
+export function build({ variant = variants[0], lod = 0, seed = 1, pose } = {}) {
   const g = new THREE.Group(), r = rng(seed * 13 + 1); r(); const navy = r() < .6, top = navy ? pick(r, [0x262e3e, 0x333c4e]) : pick(r, [0x9c8a62, 0x8f7f5c]), bottom = navy ? 0x181b24 : pick(r, [0x7d6d4b, 0x4a4636]), leather = 0x17130f;
-  const F = person(g, { r, lod, pose: POSE[variant], top, bottom, uniform: { waist: .1, boots: true }, skin: pick(r, [0xa9714a, 0x96603d, 0xb98058, 0x84522f]), hair: r() < .3 ? 0x8d877f : 0x2a1d15, hat: true, build: 1 + r() * .12, belly: r() < .4 ? .1 : 0, moustache: r() < .85, beard: r() < .2 ? .025 : 0, leather }), { J, at } = F;
+  const F = person(g, { r, lod, pose: pose || POSE[variant], top, bottom, uniform: { waist: .1, boots: true }, skin: pick(r, [0xa9714a, 0x96603d, 0xb98058, 0x84522f]), hair: r() < .3 ? 0x8d877f : 0x2a1d15, hat: true, build: 1 + r() * .12, belly: r() < .4 ? .1 : 0, moustache: r() < .85, beard: r() < .2 ? .025 : 0, leather }), { J, at } = F;
   (r() < .6 ? beret : peakedCap)(F, navy ? pick(r, [0x181c28, 0x6e1f24]) : pick(r, [0x3f4a2e, 0x6e1f24]));
   const nb = lod ? 8 : 24, belt = lod ? [[.18, .06], [.03, .06]] : [[.19, .0], [.18, .03], [.04, .03], [.03, .0]];
   grid(g, nb, belt.length - 1, (i, j) => [at(belt[j][0], (i % nb) / nb * 2 * PI, belt[j][1]), leather], { from: J.pelvis });

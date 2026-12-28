@@ -45,9 +45,9 @@ function basket(F) {
   const n = lod ? 1 : 7; for (let q = 0; q < n; q++) { const a = q * 2.4, d = lod ? 0 : .42 * sqrt(q / n), s = lod ? .5 : .165 + r() * .04, col = pick(r, [0x6f8f3a, 0x8a3b4d, 0xd9a441, 0x587a34, 0xb5432e]), m = c.clone().add(V(cos(a) * d, .38 + (lod ? 0 : .1 * (1 - d * 2)), sin(a) * d)), N = 6, M = lod ? 2 : 4; grid(g, N, M, (i, j) => { const u = (i % N) / N * 2 * PI, v = j / M * PI * (lod ? .5 : 1); return [m.clone().add(V(cos(u) * sin(v) * s, cos(v) * s * (lod ? .3 : .85), sin(u) * sin(v) * s)), shade(col, .85 + .2 * cos(v))]; }); }
 }
 
-export function build({ variant = variants[0], lod = 0, seed = 1 } = {}) {
+export function build({ variant = variants[0], lod = 0, seed = 1, pose } = {}) {
   const g = new THREE.Group(), r = rng(seed * 17 + 9); r(); const [top, scarf, trim] = pick(r, [[0xc77f8b, 0xe6c8c0, 0xb98d55], [0x5f9691, 0xc9dcd2, 0xb99b5c], [0xc79a5a, 0xe9dab6, 0x9a5248], [0x8a6f98, 0xd3c4da, 0xb7955f], [0x6a89ab, 0xcfdbe4, 0xd0c9b8], [0xa85a50, 0xe2c2a6, 0xb8935a], [0x819668, 0xdfdfbd, 0xa9684f]]), low = r() < .55 ? scarf : blend(top, 0xf2ead8, .75);
-  const F = person(g, { r, lod, sex: 'f', pose: POSE[variant], top, bottom: low, trim, print: print(lod), skin: pick(r, [0xb98058, 0xa9714a, 0xc4926c, 0x96603d]), hair: r() < .2 ? 0x7d766e : 0x2a1d15, bulk: .014, noEars: true, hat: true, build: .95 + r() * .16, flare: .13, hem: 1.6, slit: .55, leather: pick(r, [0x6b3a24, 0x8a5a3a, 0x3a2a24]) });
+  const F = person(g, { r, lod, sex: 'f', pose: pose || POSE[variant], top, bottom: low, trim, print: print(lod), skin: pick(r, [0xb98058, 0xa9714a, 0xc4926c, 0x96603d]), hair: r() < .2 ? 0x7d766e : 0x2a1d15, bulk: .014, noEars: true, hat: true, build: .95 + r() * .16, flare: .13, hem: 1.6, slit: .55, leather: pick(r, [0x6b3a24, 0x8a5a3a, 0x3a2a24]) });
   dupatta(F, scarf, trim); if (variant === 'carrying') basket(F);
   g.scale.setScalar(.91 + r() * .06); return finish(g, 'woman');
 }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { rng, matte, part, finish } from './kit.js';
 import { C, ART, art, atlas, artPlane, gloss, glass, lin, mix, smooth, seg, grid, patch, seam, shell, glasshouse, both, box, rod, pipe, cylX, cylZ, ball, roundLamp, plate, putWheel, sack, weather, centre } from './_wheels.js';
 
-export const variants = ['paddy sacks', 'empty', 'tarpaulin'];
+export const variants = ['paddy sacks', 'empty', 'tarpaulin', 'white sacks'];
 const CAB = [0xb01c22, 0x14663f, 0x1b4795, 0xc4571a], GOLD = 0xf0b323;
 
 export function build({ variant = variants[0], lod = 0, seed = 1 } = {}) {
@@ -96,10 +96,11 @@ export function build({ variant = variants[0], lod = 0, seed = 1 } = {}) {
     if (variant === 'empty') { for (const y of [4.95, 5.7, 6.45]) for (const s of [-1, 1]) box(g, 0.03, 0.05, L - 0.4, [s * 3.76, y, zm], 0x3d2a18, { b: 0 }); for (let i = 0; i < 7; i++) box(g, 7.4, 0.05, 0.03, [0, 4.95 + i * 0.72, Z0 + 0.18], 0x3d2a18, { b: 0 }); }
   }
   // ---------- load
-  if (variant === 'paddy sacks') {
-    const nx = 4, nz = 7, sx = 7.35 / nx, sz = (L - 0.5) / nz, col = () => [0xb8955f, 0xa98450, 0xc3a26c, 0xb08a52][R() * 4 | 0];
-    box(g, 6.9, 5.4, L - 1, [0, F + 2.75, zm], 0x7a5f38, { b: 0 });
-    if (hi) for (let k = 2; k < 4; k++) for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { if (k < 3 && i && i < nx - 1 && j < nz - 1) continue; part(g, sack(sz * 1.06, sx * 1.06, 1.05, i + j * 3 + k, k < 3 ? 3 : 5), matte(), { at: [(i - 1.5) * sx * (k < 3 ? 1 : 0.97) + (R() - 0.5) * 0.12, 7.6 + k * 0.78 + (k === 3 && i % 3 ? 0.12 : 0), Z0 + 0.3 + sz * (j + 0.5) + (R() - 0.5) * 0.14], rot: [(R() - 0.5) * 0.05, (R() - 0.5) * 0.12, (R() - 0.5) * 0.06], color: col() }); }
+  if (variant.endsWith('sacks')) {
+    const white = variant === 'white sacks', nx = 4, nz = 7, sx = 7.35 / nx, sz = (L - 0.5) / nz, col = () => (white ? [0xe9e4d6, 0xdcd7c8, 0xf0ece0, 0xe2ddce] : [0xb8955f, 0xa98450, 0xc3a26c, 0xb08a52])[R() * 4 | 0];
+    part(g, new THREE.BoxGeometry(6.9, 5.4, L - 1, 1, 1, nz), matte(), { at: [0, F + 2.75, zm], color: white ? 0xcfcabc : 0x7a5f38 });
+    // two layers on top; of those below only the row at the tail, seen when the tail board is down (js/work.js of the compound)
+    if (hi) for (const k of [2, 3, 1, 0, -1, -2, -3, -4]) for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { if (k < 2 ? j < nz - 1 : k < 3 && i && i < nx - 1 && j < nz - 1) continue; part(g, sack(sz * 1.06, sx * 1.06, 1.05, i + j * 3 + k, k < 3 ? 3 : 5), matte(), { at: [(i - 1.5) * sx * (k < 3 ? 1 : 0.97) + (R() - 0.5) * 0.12, 7.6 + k * 0.78 + (k === 3 && i % 3 ? 0.12 : 0), Z0 + 0.3 + sz * (j + 0.5) + (R() - 0.5) * 0.14], rot: [(R() - 0.5) * 0.05, (R() - 0.5) * 0.12, (R() - 0.5) * 0.06], color: col() }); }
     else part(g, grid((x, z, i, j) => [x, i % 6 && j % 7 ? 10.0 + (i % 2 ? 0.2 : 0) : 9.1, z], lin(-3.6, 3.6, 6), lin(Z0 + 0.3, Z1 - 0.3, 7), { about: [0, 0, zm] }), matte(), { color: col });
   } else if (variant === 'tarpaulin') {
     const tz = lin(Z0 + 0.15, Z1 + 0.12, hi ? 29 : 6), ta = lin(-1, 1, hi ? 14 : 6), col = 0x4d5a3a;

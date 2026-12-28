@@ -18,7 +18,7 @@ export function build({ variant = variants[0], lod = 0, seed = 1 } = {}) {
   if (variant === 'spread') { // whole furrows and whole periods, so tiles meet
     const w = Math.PI * 2 / 12, f = (x, z) => { const q = x + .11 * Math.sin(z * w * 2 + 1) + .05 * Math.sin(z * w * 5), t = .5 + .5 * Math.cos(q * Math.PI * 2); return .09 + .2 * t ** .8 * (1 + .16 * Math.sin(z * w * 3 + Math.floor(q + .5) * 2.4) * 1) + .012 * Math.sin(z * w * 24 + x * w * 12); };
     const F = (x, z) => { return f(x > 5.9 ? x - 12 : x, z); };
-    add(hi ? field(lin(-6, 6, 84), lin(-6, 6, 18), F, { skirt: true, tone: (x, y) => shade(0xffffff, .72 + 1.05 * Math.min(.3, y)) }) : field(lin(-6, 6, 24), [-6, 0, 6], (x, z) => .09 + .2 * (.5 + .5 * Math.cos(x * Math.PI * 2)), { skirt: true, tone: (x, y) => shade(0xffffff, .72 + 1.05 * y) }));
+    add(hi ? field(lin(-6, 6, 84), lin(-6, 6, 18), F, { skirt: true, tone: (x, y) => shade(0xffffff, .72 + 1.05 * Math.min(.3, y)) }) : field(lin(-6, 6, 24), [-6, 0, 6], (x, z) => .09 + .2 * (.5 + .5 * Math.cos(x * Math.PI * 2)), { skirt: true, tone: (x, y) => shade(0xffffff, .8 * (.72 + 1.05 * y)) }));
     return finish(g, 'paddyheap');
   }
   const wind = variant === 'windrow';

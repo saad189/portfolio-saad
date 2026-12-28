@@ -127,8 +127,8 @@ export function build(parent) {
 
   // people for scale (≈5.9 ft)
   // one man watches the pre-cleaner, one the blower, a third sweeps up spilt paddy at the intake
-  person(g, 36, 97.6, PAD, M.kurta, false, { variant: 'standing', heading: Math.atan2(4, -4), seed: 2 }); person(g, 40.4, 127, PAD, M.kurta2, false, { heading: Math.atan2(3, 2.5) });
-  person(g, 30.5, 98.8, PAD, M.kurta, true, { heading: 2.4, seed: 2 }); decal(g, 27, 96.5, 12, 8, 'paddy', 0.3, PAD); decal(g, 37, 91, 8, 8, 'paddy', 1, PAD); decal(g, 36, 131, 9, 8, 'oil', 0, PAD);
+  person(g, 36, 97.6, PAD, M.kurta, false, { variant: 'standing', heading: Math.atan2(4, -4), seed: 2, idle: 'plantC' }); person(g, 40.4, 127, PAD, M.kurta2, false, { heading: Math.atan2(3, 2.5), idle: 'plantC' });
+  person(g, 30.5, 98.8, PAD, M.kurta, true, { heading: 2.4, seed: 2, idle: 'plantC plantU' }); decal(g, 27, 96.5, 12, 8, 'paddy', 0.3, PAD); decal(g, 37, 91, 8, 8, 'paddy', 1, PAD); decal(g, 36, 131, 9, 8, 'oil', 0, PAD);
 
   tag(g, SITE.rice.saila, { name: 'Saila plant', status: 'existing', notes: 'Rebuilt from the site photos: 70 ft feed elevator, 46 ft intake elevator, pre-cleaner on a blue frame, a green-and-blue braced steel tower (decks at 15, 30 and 40 ft, blue-clad top bin to 59 ft with the orange railing), four stainless soak tanks plus two upper vessels, zigzag stair, blue hot-air blower with duct, ~60 ft green column dryer, and two blocks of green tempering bins on legs. Number of soak tanks behind the front pair (assumed 2) to confirm.', round: 2 });
   label(g, 'Saila plant', 23, 112, 66, 'major', 1);
