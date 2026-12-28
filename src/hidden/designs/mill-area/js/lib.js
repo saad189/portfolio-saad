@@ -11,6 +11,7 @@ export const FREE = [];        // kept-free overlays
 export const T = {};           // textures
 export const M = {};           // materials
 export const PLACED = [];      // markers left by place(); js/props.js draws them
+export const CYCLE = 240;      // seconds after which all that moves on the roads and at work (js/motion.js, js/work.js) starts again
 export const MISSING = new Set();   // catalogue models that failed to load: the builders fall back to the old block shapes
 
 export function rng(seed = 7) {
@@ -727,8 +728,16 @@ export function place(parent, model, x, y, z = 0, o = {}) {
   const p = new THREE.Object3D();                                                         // not a Group: mergeByMaterial removes empty groups
   p.position.set(x, z, -y); p.rotation.y = o.heading || 0;
   Array.isArray(o.scale) ? p.scale.set(...o.scale) : p.scale.setScalar(o.scale || 1);
-  p.userData.place = { model, variant: o.variant, seed: o.seed || 1, height: o.height, near: o.near, tint: o.tint, route: o.route, walk: o.walk };
+  p.userData.place = { model, variant: o.variant, seed: o.seed || 1, height: o.height, near: o.near, tint: o.tint, route: o.route, walk: o.walk, idle: o.idle, work: o.work };
   parent.add(p); PLACED.push(p); return p;
+}
+// arm of a boom barrier along x at y, from its post at x0 to x1, n stripes, shown down. It is kept apart so that js/work.js can lift it for a vehicle.
+// north: along y instead, from y = x0 to x1 at x = y
+export function boom(parent, x0, x1, y, n, north = false) {
+  const a = new THREE.Group(), s = (x1 - x0) / n, mid = (x0 + x1) / 2; a.name = 'boom'; a.position.copy(P(x0, y, 3.8)); a.userData.boom = { x: north ? y : mid, y: north ? mid : y, way: Math.sign(s), north, half: Math.abs(x1 - x0) / 2 };
+  if (north) { const t = new THREE.Group(); t.rotation.y = Math.PI / 2; t.position.copy(P(y, 0)); a.position.set(x0, 3.8, 0); parent.add(t); parent = t; }
+  for (let i = 0; i < n; i++) box(a, Math.min(i * s, i * s + s), -.25, Math.max(i * s, i * s + s), .25, 0.4, i % 2 ? M.whitePaint : M.trimRed, -.2);
+  mergeByMaterial(a, true); a.children.forEach(o => { o.userData.keep = true; o.castShadow = false; }); parent.add(a); return a;   // no shadow: those of still things are only drawn now and then, it would stay when the arm goes up
 }
 // flat stain on the ground: kind 'tracks' | 'oil' | 'dust' | 'paddy'; w × d ft, z = top of the ground there. Tracks run along d (north at heading 0)
 const DECALS = ['tracks', 'oil', 'dust', 'paddy'];
@@ -943,7 +952,7 @@ function _old_tractor(parent, x, y, heading = 0, trolley = true, tip = 0) {
 }
 function cylAt(g, r, h, m, x, y, z) { const o = mesh(new THREE.CylinderGeometry(r, r, h, 8), m); o.position.set(x, y, z); g.add(o); }
 // what is shown, hidden or clicked on its own: such a group is merged on its own and never into the one around it
-const UNIT_FLAGS = ['info', 'back', 'backOff', 'superOff', 'option', 'optionOff', 'fronts', 'frontOrig', 'frontVar', 'mills', 'hw', 'superOnly', 'extOnly', 'ultraOff', 'ultraOnly', 'dx'];
+const UNIT_FLAGS = ['info', 'back', 'backOff', 'superOff', 'option', 'optionOff', 'fronts', 'frontOrig', 'frontVar', 'mills', 'hw', 'superOnly', 'extOnly', 'ultraOff', 'ultraOnly', 'dx', 'idle'];
 const isUnit = (o) => UNIT_FLAGS.some(k => o.userData[k] !== undefined && o.userData[k] !== false);
 // ledges, sills and downpipes (userData.trim = the box to keep clear, in their own frame) that would run through something else in the group are taken out
 function giveWay(group) {

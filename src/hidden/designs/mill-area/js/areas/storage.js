@@ -75,7 +75,7 @@ function buildStore(g) {
   strut(bl, [24, 300, FL + 1], [41.6, 300, 10], 2.2, M.steelGreen);
   [[26, 299], [26, 301], [40, 299], [40, 301]].forEach(([x, y]) => cyl(bl, x, y, 0.6, 0.6, M.tyre, FL, 10));
   // one man feeds the belt loader, one carries a bag down the aisle, the store keeper counts at a stack
-  place(s, 'worker', 21.6, 296.6, FL, { variant: 'carrying', heading: face(21.6, 296.6, 26, 300), seed: 1, near: true }); place(s, 'worker', 22, 262, FL, { variant: 'carrying', heading: 0, seed: 2, near: true });
+  place(s, 'worker', 21.6, 296.6, FL, { variant: 'carrying', heading: face(21.6, 296.6, 26, 300), seed: 1, near: true, idle: 'storeC' }); place(s, 'worker', 22, 262, FL, { variant: 'carrying', heading: 0, seed: 2, near: true, idle: 'storeC' });
   place(s, 'man', 22, 246, FL, { variant: 'standing', heading: -Math.PI / 2, seed: 2, near: true });
   place(s, 'sacks', 28.8, 296.4, FL, { variant: 'jute small pile', heading: 0.3, seed: 2, scale: 0.8, near: true }); place(s, 'sacks', 36.5, 201, FL, { variant: 'jute small pile', heading: -0.4, seed: 1, near: true });
   DOORS.forEach(y => { decal(s, 53, y, 9, 13, 'dust', 0, 0.3); });
@@ -109,17 +109,17 @@ export function buildYard(g, y = SITE.dryingYard, info = null) {
   [[166, 278, 6.8, 6], [118, 290, 6.6, 6.2]].forEach(([x, yy, rx, ry]) => { mound(d, x, yy, rx, ry, 4.4, M.tarp, 0.35); for (let k = 0; k < 4; k++) { const a = k * 1.6 + x; place(d, 'sacks', x + Math.cos(a) * rx, yy + Math.sin(a) * ry, 0.35, { variant: 'jute single', heading: a, seed: 1, scale: 0.8 }); } });   // held down with full sacks
   box(d, 62, 282, 70, 285, 0.7, M.tarp, Z); box(d, 176, 266, 183, 269.5, 0.7, M.tarpGreen, Z);   // folded tarps
   // 4) tractor-trolley tipping fresh paddy from the loop, a man telling the driver when to stop
-  tractor(d, 150, 372, Math.PI / 2, true, 0.45, { z: 0.35 });
-  place(d, 'paddyheap', 168.4, 372, 0.35, { variant: 'heap', scale: [0.62, 0.75, 0.62], seed: 2 }); decal(d, 171, 372, 16, 15, 'paddy', 0.4, 0.35); decal(d, 184, 372, 8, 22, 'tracks', Math.PI / 2, 0.35);
-  place(d, 'man', 160, 379.5, Z, { variant: 'talking', heading: face(160, 379.5, 150, 373), seed: 1 });
+  const tip = new THREE.Group(); tip.userData.idle = 'trolley'; d.add(tip); tractor(tip, 150, 372, Math.PI / 2, true, 0.45, { z: 0.35 });
+  place(d, 'paddyheap', 168.4, 372, 0.35, { variant: 'heap', scale: [0.62, 0.75, 0.62], seed: 2, idle: 'trolley' }); decal(d, 171, 372, 16, 15, 'paddy', 0.4, 0.35); decal(d, 184, 372, 8, 22, 'tracks', Math.PI / 2, 0.35);
+  place(d, 'man', 160, 379.5, Z, { variant: 'talking', heading: face(160, 379.5, 150, 373), seed: 1, idle: 'waverC' });
   // rakers turn the thin layers, pull up the last windrow and tidy a heap
-  [[88, 232, 1.2], [101, 256, -1.9], [146, 224, 2.6], [170, 244, 0.5], [80, 328, -0.6], [132.6, 346, Math.PI / 2], [160, 326, 2.2]].forEach(([x, yy, heading], i) => place(d, 'worker', x, yy, Z, { variant: 'raking', heading, seed: 1 + i % 2 }));
-  place(d, 'worker', 142.6, 270.6, Z, { variant: 'shovelling', heading: face(142.6, 270.6, 150, 278), seed: 2 });
+  [[88, 232, 1.2], [101, 256, -1.9], [146, 224, 2.6], [170, 244, 0.5], [80, 328, -0.6], [132.6, 346, Math.PI / 2], [160, 326, 2.2]].forEach(([x, yy, heading], i) => place(d, 'worker', x, yy, Z, { variant: 'raking', heading, seed: 1 + i % 2, idle: i < 2 ? 'rakers' : 'rakersC' }));
+  place(d, 'worker', 142.6, 270.6, Z, { variant: 'shovelling', heading: face(142.6, 270.6, 150, 278), seed: 2, idle: 'heapsC' });
   // 5) bagging point by the store doors: platform scale with a bag on it, full pallets waiting, a bag on its way to the store
   box(d, 61, 246, 66, 251, 0.45, M.steel, Z); cyl(d, 61.6, 248.5, 0.12, 4.2, M.steelDark, Z, 6); box(d, 61.2, 247.9, 61.9, 249.1, 0.9, M.steelDark, Z + 4);
   place(d, 'sacks', 63.8, 248.5, Z + 0.45, { variant: 'jute single', heading: 0.2, seed: 2 }); [[64.5, 256, 0.04], [64.3, 262.8, -0.06]].forEach(([x, yy, heading], i) => place(d, 'sacks', x, yy, 0.35, { variant: 'jute pallet stack', heading, seed: i + 1 }));
   place(d, 'sacks', 68.6, 242.2, 0.35, { variant: 'jute small pile', heading: -0.5, seed: 1 }); decal(d, 67, 248, 13, 18, 'paddy', 0, 0.35);
-  place(d, 'man', 68.4, 249, Z, { variant: 'standing', heading: Math.PI / 2, seed: 3 }); place(d, 'worker', 54, 249.5, 0.3, { variant: 'carrying', heading: Math.PI / 2, seed: 1 });
+  place(d, 'man', 68.4, 249, Z, { variant: 'standing', heading: Math.PI / 2, seed: 3 }); place(d, 'worker', 54, 249.5, 0.3, { variant: 'carrying', heading: Math.PI / 2, seed: 1, idle: 'paddy trolley' });
   // flood-light poles, arms over the floor
   [[y.x1 + 9, y.y1 + 9], [y.x2 - 9, y.y1 + 9], [y.x1 + 9, y.y2 - 9], [y.x2 - 9, y.y2 - 9], [y.x1 + 2.5, (y.y1 + y.y2) / 2], [y.x2 - 2.5, (y.y1 + y.y2) / 2]].forEach(([px, py]) =>
     place(d, 'lamp', px, py, 0.35, { variant: 'single arm', height: 28, heading: face(px, py, (y.x1 + y.x2) / 2, (y.y1 + y.y2) / 2) }));

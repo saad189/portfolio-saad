@@ -71,7 +71,7 @@ function unfocus(el) { el.blur(); setTimeout(() => { if (document.activeElement 
 
 initTextures(); initMaterials();
 surfaces.apply(level, renderer); ground.apply(level);
-await Promise.all([props.load(), look.load(level)]);                                   // the catalogue models; one that fails falls back to its old block shape
+await Promise.all([props.load(), look.load(level), motion.load(level)]);                                   // the catalogue models; one that fails falls back to its old block shape
 context.build(scene); storage.build(scene); rice.build(scene); east.build(scene); flour.build(scene); front.build(scene);
 variants.build(scene);
 highway.build(scene);                                                                            // v55: the Ultra lands' highway block designs
@@ -80,8 +80,9 @@ highway.build(scene);                                                           
 back.build(scene);                                                                     // v28: the land behind the mill
 extended.build(scene);                                                                 // v29: Extended Land changes inside the compound
 ultra.build(scene);                                                                    // v43: Ultra Extended Land (Option A, three gates)
+motion.build(scene, level);                                                             // the trucks and people at work (js/work.js)
 mergeByMaterial(scene);                                                                 // everything outside the areas' own merges; each flagged group stays apart
-props.init(scene, { level, moving: motion.enabled(level) }); motion.init(scene, camera, level, renderer);
+props.init(scene, { level, moving: motion.canMove() }); motion.init(scene, camera, level, renderer);
 const flowG = flow.build(scene);
 scene.traverse(o => { if (o.userData.cut) CUTS.push(o); if (o.userData.option) OPTS.push(o); if (o.userData.optionOff) OPTS_OFF.push(o); if (o.userData.upper && !o.isCSS2DObject) UPPERS.push(o); if (o.userData.upper2 && !o.isCSS2DObject) UPPERS2.push(o); // v25: front-zone states 0 (original) … 5; userData.fronts lists the states an object shows in (frontOrig / frontVar kept for older code)
   if (o.userData.frontOrig) o.userData.fronts = [0]; if (o.userData.frontVar) o.userData.fronts = [o.userData.frontVar]; if (o.userData.fronts) FRONTS.push(o); if (o.userData.mills) MILLS.push(o);   // v27: mill-front options
@@ -635,7 +636,7 @@ function syncMenu() {
 
 { // movement on or off, a switch like the cut-away's
   const m = document.createElement('div'), can = motion.canMove(), name = (on) => on ? 'On' : 'Off'; m.className = 'seg'; m.id = 'motionSeg'; m.setAttribute('role', 'group'); m.setAttribute('aria-label', 'Motion');
-  m.title = can ? 'Traffic, smoke, people and wind' : 'Low quality stands still: choose Medium or High for movement'; m.innerHTML = '<span>Motion</span>' + [0, 1].map(v => `<button data-motion="${v}"${can ? '' : ' disabled'}>${name(v)}</button>`).join('');
+  m.title = can ? level === 'high' ? 'Trucks on their routes, people at work, traffic, smoke and wind' : 'Trucks, some of the people at work, traffic, smoke and wind; High has them all' : 'Low quality stands still: choose Medium or High for movement'; m.innerHTML = '<span>Motion</span>' + [0, 1].map(v => `<button data-motion="${v}"${can ? '' : ' disabled'}>${name(v)}</button>`).join('');
   const show = () => m.querySelectorAll('button').forEach(b => { const on = +b.dataset.motion === +motion.isOn(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   m.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { motion.set(b.dataset.motion === '1'); show(); } }); show(); document.getElementById('cutSeg').after(m);
 }

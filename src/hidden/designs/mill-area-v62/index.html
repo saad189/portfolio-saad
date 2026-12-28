@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Mill Compound 3D · older look</title>
+<link rel="icon" href="data:,">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  :root { --ink:#1d2329; --mut:#5b6670; --card:rgba(255,255,255,.92); --line:rgba(20,30,40,.12); --acc:#c2410c; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:#cfdde8; }
+  #view { position:fixed; inset:0; }
+  #view canvas { display:block; }
+  .css2d { position:absolute; inset:0; }
+  .panel { position:absolute; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 24px rgba(20,30,40,.12); backdrop-filter:blur(6px); }
+  #hud { top:14px; left:14px; padding:12px 14px; width:288px; z-index:5; max-height:calc(100vh - 28px); overflow:auto; }
+  #hud h1 { font-size:15px; margin:0; letter-spacing:.2px; padding-right:30px; }
+  #hud[hidden], #hudShow[hidden] { display:none; }
+  #hudHide { position:absolute; top:9px; right:9px; padding:2px 8px; font-size:15px; line-height:1.2; color:var(--mut); }
+  #hudShow { position:absolute; top:14px; left:14px; z-index:5; padding:7px 12px; font-size:12.5px; font-weight:600; }
+  #hud .sub { color:var(--mut); font-size:12px; margin:2px 0 10px; }
+  .grp { font-size:10.5px; text-transform:uppercase; letter-spacing:.7px; color:var(--mut); margin:8px 0 5px; }
+  .btns { display:flex; flex-wrap:wrap; gap:5px; }
+  .landRow { display:flex; align-items:stretch; margin:10px 0 4px; border:1px solid var(--ink); border-radius:9px; overflow:hidden; }   /* v53: 5 lands, 3 in view, scrolls sideways */
+  .btns.land { flex:1 1 auto; min-width:0; position:relative; flex-wrap:nowrap; gap:0; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; scroll-behavior:smooth; }
+  .btns.land.drag { scroll-snap-type:none; scroll-behavior:auto; cursor:grabbing; }
+  .btns.land::-webkit-scrollbar { display:none; }
+  .btns.land button { flex:0 0 calc(100% / 3); min-width:0; border:0; border-radius:0; padding:7px 4px; font-weight:650; font-size:11.5px; line-height:1.2; white-space:normal; scroll-snap-align:start; user-select:none; }
+  .btns.land button + button { border-left:1px solid var(--line, #d9d6cf); }
+  .landArrow { flex:0 0 19px; padding:0; border:0; border-radius:0; font-size:16px; font-weight:700; line-height:1; color:var(--ink); background:#f1f3f5; }
+  .landArrow.l { border-right:1px solid var(--line); } .landArrow.r { border-left:1px solid var(--line); }
+  .landArrow:hover:not(:disabled) { color:var(--acc); background:#e9ecef; }
+  .landArrow:disabled { color:#c9ced3; background:#fff; opacity:1; }
+  .landNote { font-size:11.5px; color:var(--mut); margin:6px 1px 2px; line-height:1.35; }
+  .btns.quick button { flex:1 1 auto; white-space:nowrap; padding:5px 8px; }
+  .vmenu { display:flex; flex-direction:column; gap:5px; margin-top:6px; }
+  .vrow { display:flex; align-items:center; gap:7px; }
+  .vrow > span { flex:0 0 74px; font-size:11.5px; color:var(--mut); }
+  .vrow select { flex:1 1 auto; min-width:0; font:inherit; font-size:12.5px; padding:5px 24px 5px 8px; border:1px solid var(--line); border-radius:7px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235b6670' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 9px center; color:var(--ink); cursor:pointer; -webkit-appearance:none; appearance:none; }
+  .vrow select:hover { border-color:#9aa6b0; }
+  .vrow select.on { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); font-weight:600; }
+  .vrow select.idle { color:var(--mut); }
+  .vrow select:disabled { opacity:.6; cursor:default; }
+  .vrow button.mini { flex:0 0 auto; padding:5px 8px; }
+  .seg { display:flex; align-items:center; gap:0; margin-top:7px; }
+  .seg > span { flex:0 0 74px; font-size:11.5px; color:var(--mut); margin-right:7px; }
+  .seg button { flex:1 1 auto; border-radius:0; margin-left:-1px; padding:5px 4px; font-size:11.5px; white-space:nowrap; }
+  .seg button:nth-child(2) { border-radius:7px 0 0 7px; margin-left:0; } .seg button:last-child { border-radius:0 7px 7px 0; }
+  .btns.toggles button { padding:4px 8px; font-size:11.5px; }
+  button:disabled { opacity:.55; cursor:default; }
+  button { font:inherit; font-size:12px; border:1px solid var(--line); background:#fff; color:var(--ink); padding:5px 9px; border-radius:7px; cursor:pointer; }
+  button:hover { border-color:#9aa6b0; }
+  button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  #hint { bottom:14px; left:50%; transform:translateX(-50%); padding:6px 12px; color:var(--mut); font-size:12px; white-space:nowrap; z-index:5; }
+  #info { top:14px; right:14px; width:340px; padding:14px 16px 16px; z-index:6; max-height:calc(100vh - 28px); overflow:auto; line-height:1.45; }
+  #info h3 { margin:8px 0 10px; font-size:16.5px; line-height:1.25; padding-right:18px; }
+  #info p { margin:8px 0 0; color:#36414a; }
+  #info .ihead { display:flex; align-items:center; gap:6px; padding-right:24px; }
+  #info .rdchip { font-size:10.5px; font-weight:600; letter-spacing:.4px; color:var(--mut); border:1px solid var(--line); border-radius:99px; padding:1px 7px; margin-left:auto; }
+  #info .facts { display:grid; grid-template-columns:1fr; gap:6px; margin:0 0 10px; }
+  #info .fact { background:#f3f5f7; border-radius:8px; padding:6px 9px; font-size:12.5px; color:var(--ink); }
+  #info .fact.cost { grid-column:1 / -1; background:#fff4e8; border:1px solid #f6d8b8; font-weight:650; color:#7a3a06; }
+  #info .fact.cap { grid-column:1 / -1; background:#eaf3fb; border:1px solid #c6dcf0; font-weight:650; color:#1f4f7a; }
+  #info .fact span { display:block; font-size:9.5px; font-weight:650; text-transform:uppercase; letter-spacing:.7px; color:var(--mut); margin-bottom:1px; }
+  #info p.lead { font-size:13px; color:#26313a; margin:0 0 8px; }
+  #info ul.pts { margin:0; padding:0; list-style:none; font-size:12.5px; color:#36414a; }
+  #info ul.pts > li { position:relative; padding:4px 0 4px 14px; border-top:1px dashed #e3e7eb; }
+  #info ul.pts > li:first-child { border-top:none; }
+  #info ul.pts > li:before { content:""; position:absolute; left:2px; top:11px; width:5px; height:5px; border-radius:50%; background:var(--acc); opacity:.75; }
+  #info ul.pts b { color:var(--ink); font-weight:650; }
+  #info ol { margin:4px 0 0; padding-left:18px; } #info ol li { margin:2px 0; }
+  #info .vb { display:inline-block; font-size:10px; font-weight:700; color:#4b3b8f; background:#ece7f8; border-radius:5px; padding:0 5px; margin-right:5px; vertical-align:1px; }
+  #info .sec { margin:14px 0 2px; font-size:10.5px; font-weight:650; text-transform:uppercase; letter-spacing:.7px; color:var(--mut); }
+  #info .fnote.snote { background:#eef5fb; border-color:#cfe0ef; color:#2c4a63; }
+  #info .fnote { margin-top:8px; background:#fbf7ea; border:1px solid #efe4bf; border-radius:8px; padding:7px 9px; color:#6b5a26; }
+  #info .kv { display:flex; gap:8px; font-size:12.5px; } #info .kv span { width:40px; color:var(--mut); }
+  #info .rd { margin-top:10px; font-size:11.5px; color:var(--mut); border-top:1px solid var(--line); padding-top:8px; }
+  #info .x { position:absolute; top:8px; right:8px; border:none; background:none; font-size:18px; padding:2px 7px; color:var(--mut); }
+  .st { display:inline-block; font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:.6px; padding:2px 7px; border-radius:99px; background:#e8ecef; }
+  .st-new { background:#fde4cc; color:#9a3d06; } .st-existing { background:#dde6ee; color:#2d4a63; } .st-relocated { background:#f6ebc2; color:#7a5d00; }
+  .st-review { background:#e7e1f6; color:#4b3b8f; } .st-free { background:#d5f1e1; color:#17643b; } .st-infra { background:#ece9e3; color:#5b5346; }
+  .legend { bottom:14px; left:14px; padding:10px 12px; font-size:12px; z-index:5; min-width:170px; }
+  .legend div { display:flex; align-items:center; gap:7px; margin:3px 0; }
+  .legend i { width:14px; height:10px; border-radius:2px; display:inline-block; }
+  .legend b { font-size:10.5px; text-transform:uppercase; letter-spacing:.7px; color:var(--mut); font-weight:600; }
+  #compass { bottom:14px; right:14px; width:64px; height:64px; border-radius:50%; z-index:5; display:grid; place-items:center; }
+  #needle { width:40px; height:40px; position:relative; transition:transform .05s linear; }
+  #needle:before { content:""; position:absolute; left:50%; top:2px; transform:translateX(-50%); border:7px solid transparent; border-bottom:17px solid var(--acc); border-top:0; }
+  #needle:after { content:""; position:absolute; left:50%; bottom:2px; transform:translateX(-50%); border:7px solid transparent; border-top:17px solid #9aa6b0; border-bottom:0; }
+  #needle span { position:absolute; top:-15px; left:50%; transform:translateX(-50%); font-weight:700; font-size:11px; color:var(--acc); }
+  .lbl { pointer-events:none; background:rgba(255,255,255,.9); color:var(--ink); border:1px solid rgba(20,30,40,.15); padding:2px 7px; border-radius:6px; font-size:11.5px; white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.12); }
+  .lbl.major { font-weight:650; font-size:12.5px; padding:3px 9px; }
+  .lbl.road { background:rgba(40,44,50,.78); color:#fff; border-color:transparent; font-size:11px; }
+  .lbl.free { background:rgba(213,241,225,.92); color:#17643b; border-color:rgba(23,100,59,.3); }
+  .lbl.cut { background:rgba(255,248,230,.95); color:#7a4a00; border-color:rgba(122,74,0,.3); font-size:11px; }
+  .lbl.variant { background:#1d2329; color:#fff; font-weight:700; font-size:13px; padding:4px 10px; border-color:transparent; }
+  #info.wide { width:420px; } #info.wide .facts { grid-template-columns:1fr 1fr; } #info.xwide { width:min(940px, calc(100vw - 320px)); }
+  table.fin { width:100%; border-collapse:collapse; margin-top:4px; font-size:12px; }
+  table.fin td, table.fin th { border-top:1px solid var(--line); padding:5px 4px; vertical-align:top; text-align:left; }
+  table.fin td:first-child { color:var(--mut); width:42%; } table.fin tr.sub td { font-size:11.5px; color:#6b757e; padding-top:2px; padding-bottom:2px; border-top:none; } table.fin tr.sub td:first-child { padding-left:14px; }
+  table.fin tr.hi td { font-weight:650; color:var(--ink); background:#f3f6f4; } table.fin tr.hi td:first-child { color:var(--ink); }
+  table.cmpt td:first-child { width:16%; } table.cmpt th { font-size:12px; }
+  .fnote { font-size:11.5px; color:var(--mut); } #info button.cmp { margin-top:6px; }
+  .lbl.review { background:rgba(231,225,246,.94); color:#4b3b8f; border-color:rgba(75,59,143,.3); }
+  #loading { position:fixed; inset:0; display:grid; place-items:center; color:var(--mut); font-size:14px; z-index:10; pointer-events:none; }
+  @media (max-width: 700px) { #hud { width:calc(100% - 28px); } #info { top:auto; bottom:90px; left:14px; right:14px; width:auto; } .legend { display:none; } #hint { display:none; } }
+  /* v60: the 3D view is never selected or dragged by the browser (a stray selection turned mouse drags into the red “no entry” drag) */
+  #view { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; } #view * { -webkit-user-drag:none; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="loading">Building the compound…</div>
+
+<button id="hudShow" class="panel" hidden title="Show the sidebar (H)">☰ Menu</button>
+<div id="hud" class="panel">
+  <button id="hudHide" title="Hide the sidebar (H)" aria-label="Hide the sidebar">«</button>
+  <h1>Mill Compound — 3D</h1>
+  <div class="sub">v62, older look · 1 unit = 1 ft · click a building for its card<br><a href="/hidden/designs/mill/">Mill tracker</a> · <a href="/hidden/designs/mill-area/">New look</a></div>
+  <div class="landRow">
+    <button class="landArrow l" id="landL" disabled aria-label="Scroll the lands left" title="More lands">‹</button>
+    <div class="btns land" id="landBtns">
+      <button data-land="current" class="on" title="The original vision on the land the mill owns today">Current Land</button>
+      <button data-land="extended" title="With the land behind the mill bought, up to the red line (≈4 acres)">Extended Land</button>
+      <button data-land="super" title="With all of the land behind the mill bought (≈6.1 acres)">Super Extended Land</button>
+      <button data-land="ultra" title="Extended Land’s land behind + the fields east of the main road up to the highway (≈9.9 acres), with the three highway gates">Ultra Extended Land</button>
+      <button data-land="superultra" title="All of the land behind + the fields east of the main road up to the highway (≈12.1 acres), laid out as Option A: three highway gates">Super Ultra Extended Land</button>
+    </div>
+    <button class="landArrow r" id="landR" aria-label="Scroll the lands right" title="More lands">›</button>
+  </div>
+  <div class="landNote" id="landNote"></div>
+
+  <div class="grp">Go to</div>
+  <div class="btns quick">
+    <button data-view="overview" class="on">Overview</button>
+    <button data-view="top">Top</button>
+    <button data-view="gate">From the road</button>
+  </div>
+  <div id="viewMenu" class="vmenu"></div>
+
+  <div class="grp">Front zone</div>
+  <div class="vmenu">
+    <label class="vrow"><span>On the plot</span><select id="frontSel" title="What stands on the real front zone: the original hybrid, or one of the 6 variations in place"></select></label>
+    <label class="vrow"><span>Mill front</span><select id="millSel" title="The block between the pump plot and the main road (in Extended Land it is a lawn + mosque)"></select></label>
+    <div class="vrow"><span>Side by side</span><select id="varSel" title="The 6 variations built next to each other along the road"></select><button id="compareBtn" class="mini" title="Compare the 6 variations in a table">Compare</button></div>
+  </div>
+  <div class="grp" id="ultraGrp" style="display:none">Ultra options</div>
+  <div class="vmenu" id="ultraMenu" style="display:none">
+    <label class="vrow"><span>Drying floor</span><select id="drySel" title="v61: the drying floor behind the rice hub only (smart farm / solar farm behind it), or carried on to the back wall (they move to the free land behind the flour mill, where the cricket ground is)"></select></label>
+  </div>
+
+  <div class="grp">Show</div>
+  <div class="btns toggles">
+    <button data-toggle="labels">Labels</button>
+    <button data-toggle="flow">Material flow</button>
+    <button data-toggle="free">Kept free</button>
+    <button data-toggle="options" title="Proposals on (the plan) or off (today's buildings) where the model has both">Proposals</button>
+    <button data-toggle="status">Colour by status</button>
+  </div>
+  <div class="seg" id="cutSeg" title="Cut-away: lift roofs and upper floors to look inside">
+    <span>Cut-away</span><button data-cut="0" class="on" title="Whole buildings">Off</button><button data-cut="1" title="Roofs off: the top floor">Top</button><button data-cut="2" title="The middle floor of 3-storey buildings">Middle</button><button data-cut="3" title="Ground floors">Ground</button>
+  </div>
+</div>
+
+<div id="info" class="panel" hidden></div>
+
+<div class="legend panel" id="statusLegend" hidden>
+  <b>Status</b>
+  <div><i style="background:#8ea3b5"></i>Existing</div>
+  <div><i style="background:#e58a3a"></i>New build</div>
+  <div><i style="background:#c9a227"></i>New shed, existing machinery</div>
+  <div><i style="background:#a392d6"></i>Under review / option</div>
+  <div><i style="background:#c8c4bc"></i>Roads / infrastructure</div>
+</div>
+<div class="legend panel" id="flowLegend" hidden style="left:auto; right:92px;"><b>Material flow</b></div>
+
+<div id="hint" class="panel">Drag to orbit · right-drag to pan · scroll to zoom · W S forward/back · A D sideways · R F up/down · Q E turn (Shift = faster) · H hides the menu · click a building for details</div>
+<div id="compass" class="panel"><div id="needle"><span>N</span></div></div>
+
+<script type="module">
+  import './js/main.js';
+  document.getElementById('loading').remove();
+</script>
+</body>
+</html>

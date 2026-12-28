@@ -30,12 +30,12 @@ export function build(scene) {
   tower(g); bran(g); wheat(g); pack(g); annex(g); solar(g);
   // trucks side-loading parallel to the building
   // wheat comes off the truck by hand, through both godown doors
-  truck(g, 330, 105.9, -Math.PI / 2, true, { variant: 'paddy sacks', z: 0.2 });
-  place(g, 'worker', 318, 100.4, 0.2, { variant: 'carrying', heading: 2.6, seed: 1 }); place(g, 'worker', 341.5, 100.4, 0.2, { variant: 'carrying', heading: -2.7, seed: 2 }); place(g, 'man', 330, 100.4, 0.2, { variant: 'standing', heading: 0, seed: 2 });
+  truck(g, 330, 105.9, -Math.PI / 2, true, { variant: 'paddy sacks', z: 0.2, idle: 'flourU wheatC' });
+  place(g, 'worker', 318, 100.4, 0.2, { variant: 'carrying', heading: 2.6, seed: 1, idle: 'flourU wheatC' }); place(g, 'worker', 341.5, 100.4, 0.2, { variant: 'carrying', heading: -2.7, seed: 2, idle: 'flourU wheatC' }); place(g, 'man', 330, 100.4, 0.2, { variant: 'standing', heading: 0, seed: 2, idle: 'wheatC' });
   [315, 345].forEach(x => decal(g, x, 101.5, 13, 6, 'dust', 0, 0.2)); decal(g, 362, 105.5, 8, 26, 'tracks', Math.PI / 2, 0.2); decal(g, 288, 107, 7, 26, 'tracks', Math.PI / 2, 0.2);
   const ws = new THREE.Group(); ws.name = 'flourWestStrip'; ws.userData.ultraOff = true; g.add(ws);   // v43: the Ultra main road runs here
-  truck(ws, 228.6, 30, 0, false, { z: 0.2 });                                              // flour going out: bags from the south door, the clerk counts them
-  place(ws, 'worker', 235.6, 19.5, 0.2, { variant: 'carrying', heading: 1.2, seed: 1 }); place(ws, 'man', 235.8, 25.5, 0.2, { variant: 'standing', heading: 1.9, seed: 3 }); place(ws, 'sacks', 236, 32, 0.2, { variant: 'jute small pile', heading: Math.PI / 2, seed: 1 });
+  truck(ws, 228.6, 30, 0, false, { z: 0.2, idle: 'flourC flourE' });                                              // flour going out: bags from the south door, the clerk counts them
+  place(ws, 'worker', 235.6, 19.5, 0.2, { variant: 'carrying', heading: 1.2, seed: 1, idle: 'flourC flourE' }); place(ws, 'man', 235.8, 25.5, 0.2, { variant: 'standing', heading: 1.9, seed: 3, idle: 'flourC flourE' }); place(ws, 'sacks', 236, 32, 0.2, { variant: 'jute small pile', heading: Math.PI / 2, seed: 1 });
   [18, 46].forEach(y => decal(ws, 235.5, y, 6, 13, 'dust', 0, 0.2)); decal(ws, 228.6, 62, 8, 26, 'tracks', 0, 0.2);
   label(g, 'Al-Sadiq Flour Mills · one building', 340, 50, 92, 'major', 1);
   return g;
@@ -106,7 +106,7 @@ function machinery(t) {
   [[414, 76], [424, 76], [434, 76]].forEach(([x, y]) => { hopper(fl[4], x, y, z(4) + 0.5, 7, 7, 1, 1, 3, M.cream); boxR(fl[4], { x1: x - 3.5, y1: y - 3.5, x2: x + 3.5, y2: y + 3.5 }, 7, M.cladGreen, z(4) + 3.5); });
   [[364, 92], [364, 86]].forEach(([x, y]) => box(fl[0], x - .9, y - 1.3, x + .9, y + 1.3, 5 * FH - 1, M.machineGreen, z(0)));
   // the miller feels the flour at the roller mills, a man looks up at the plansifters, one checks the bins
-  person(fl[1], 396.5, 78, z(1), M.kurta, false, { variant: 'standing', heading: Math.PI, seed: 3, near: true }); person(fl[3], 381, 62, z(3), M.kurta, false, { variant: 'standing', heading: 0, near: true }); person(fl[0], 393, 57, z(0), M.kurta2, false, { heading: Math.PI / 2, near: true });
+  person(fl[1], 396.5, 78, z(1), M.kurta, false, { variant: 'standing', heading: Math.PI, seed: 3, near: true }); person(fl[3], 381, 62, z(3), M.kurta, false, { variant: 'standing', heading: 0, near: true }); person(fl[0], 393, 57, z(0), M.kurta2, false, { heading: Math.PI / 2, near: true, idle: 'millC' });
   [['Flour + bran bins · MCC', 0, 9], ['Roller mills', 1, 7], ['Purifiers + bran finishers', 2, 7], ['Plansifters', 3, 10], ['Wheat cleaning + tempering', 4, 9]]
     .forEach(([s, f, h]) => cutLabel(t, s, 400, 60, z(f) + h, f > 0 ? 1 : undefined));
 }
@@ -134,7 +134,7 @@ function wheat(g) {
   elevator(w, 356, 92, 76, { platform: 3 });
   strut(w, [356, 92, 77], [364, 86, 66], 1.1, M.steel, true);
   // bags are cut open over the intake pit; more come down the aisle from the stacks
-  place(w, 'worker', 346, 81.4, 0.2, { variant: 'shovelling', heading: 0, seed: 1, near: true }); place(w, 'worker', 328, 66, 0.2, { variant: 'carrying', heading: -0.4, seed: 2, near: true });
+  place(w, 'worker', 346, 81.4, 0.2, { variant: 'shovelling', heading: 0, seed: 1, near: true, idle: 'millC' }); place(w, 'worker', 328, 66, 0.2, { variant: 'carrying', heading: -0.4, seed: 2, near: true, idle: 'millC' });
   place(w, 'sacks', 337, 86.5, 0.2, { variant: 'jute small pile', heading: 1.3, seed: 2, near: true }); decal(w, 345, 88, 16, 14, 'paddy', 0, 0.2);
   tag(w, r, { name: 'Flour mill · wheat godown', status: 'existing', size: '60 × 99 ft · high single storey', area: '5,940 sq ft', notes: 'Section of the single building (guessed use). Bagged wheat is unloaded by hand from trucks parked parallel on the north apron, stacked inside, and emptied into an intake pit by the mill section; a 76 ft elevator lifts it to the cleaning floor. Bagged intake avoids trucks backing across the branch road to tip.', round: 8 });
   label(w, 'Wheat godown', 330, 50, 32, '', 1);
@@ -152,7 +152,7 @@ function pack(g) {
   [[4, 18], [24, 40], [48, 64]].forEach(([y1, y2], i) => { pallets(p, 244, y1, 258, y2, 9 + i, 0.2, { goods: 'flour' }); pallets(p, 262, y1, 276, y2, 10 - i, 0.2, { goods: 'flour' }); });
   // a filled bag on each packer's belt, one man takes them off, one stacks
   [23.5, 35.5, 47.5].forEach((y, i) => place(p, 'sacks', 281, y + 1, 2.8, { variant: 'flour single', heading: 0.05 * i, seed: 2, scale: 0.8, near: true }));
-  place(p, 'man', 281, 30.4, 0.2, { variant: 'standing', heading: 0, seed: 2, near: true }); place(p, 'worker', 260, 21, 0.2, { variant: 'carrying', heading: Math.PI / 2, seed: 2, near: true }); decal(p, 281, 36, 12, 34, 'dust', 0, 0.2);
+  place(p, 'man', 281, 30.4, 0.2, { variant: 'standing', heading: 0, seed: 2, near: true }); place(p, 'worker', 260, 21, 0.2, { variant: 'carrying', heading: Math.PI / 2, seed: 2, near: true, idle: 'millC' }); decal(p, 281, 36, 12, 34, 'dust', 0, 0.2);
   tag(p, r, { name: 'Flour mill · packing hall + flour godown', status: 'existing', size: '61 × 68 ft · high single storey', area: '4,148 sq ft', notes: 'Section of the single building (guessed use). Flour arrives by pneumatic line from the mill section, is bagged on three packers and stacked; dispatch from two shutters on the west side, with trucks loading parallel in the 19 ft strip along the main road.', round: 8 });
   label(p, 'Packing + flour godown', 269.5, 34, 32, '', 1);
   cutLabel(p, 'Packers', 288, 34, 12); cutLabel(p, 'Flour bags', 260, 32, 15);

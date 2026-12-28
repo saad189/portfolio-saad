@@ -342,7 +342,7 @@ function frontGodown(parent) {
   const g = paddyGodownFront(parent, { GD, apron: roundRectPts(SITE.dryingYard, YARD_R), eastDoors: [250, 330], card: FRONT_GODOWN_CARD,
     trucks: [[56.5, 325, Math.PI], [189.5, 290, 0]], title: 'Paddy godown · ≈2,800 t (where the drying yard was)' });
   // the two trucks are being unloaded by hand through the next door
-  who(g, 'worker', 'carrying', 188.6, 263, 0.3, face(188.6, 263, 184, 252)); who(g, 'worker', 'standing', 191.4, 272.6, 0.3, 0); who(g, 'worker', 'carrying', 60, 352, 0.3, face(60, 352, 68, 368), 2); who(g, 'man', 'standing', 63, 345.6, 0.3, face(63, 345.6, 56.5, 341), 2);
+  who(g, 'worker', 'carrying', 188.6, 263, 0.3, face(188.6, 263, 184, 252), 1, { idle: 'bagE' }); who(g, 'worker', 'standing', 191.4, 272.6, 0.3, 0, 1, { idle: 'bagE' }); who(g, 'worker', 'carrying', 60, 352, 0.3, face(60, 352, 68, 368), 2, { idle: 'bagE' }); who(g, 'man', 'standing', 63, 345.6, 0.3, face(63, 345.6, 56.5, 341), 2, { idle: 'bagE' });
   [[186, 252], [66, 370]].forEach(([x, y], i) => { decal(g, x, y, 7, 9, 'paddy', i * 2, 0.3); decal(g, x, y - 4, 10, 16, 'dust', i, 0.3); });
 }
 // v45: the same godown, placed by its box G: Extended + Super Extended (x 68–184) and Ultra Extended Land (no east doors)
@@ -372,11 +372,11 @@ export function paddyGodownFront(parent, o) {
   strut(g, [hx, hy - .5, 4], [x0 - 1, G.y1 + 2, 18], 2, M.steelGreen); strut(g, [x0 - 1, G.y1 + 2, 18], [44, 184, 18], 2, M.steelGreen); strut(g, [44, 184, 18], [38.5, 177, 12], 1.6, M.steelGreen);
   // two men feed the hopper, one brings a bag up the aisle, the store-keeper counts with a driver
   const y0 = G.y1, ya = y0 + 0.55 * L;
-  inside(g, 'worker', 'carrying', hx + 9.5, y0 + 10, 0.3, PI / 2); inside(g, 'worker', 'standing', hx + 1, y0 + 15.4, 0.3, PI, 2); inside(g, 'worker', 'carrying', xm + 3, y0 + 0.27 * L, 0.3, PI, 2);
+  who(g, 'worker', 'carrying', hx + 9.5, y0 + 10, 0.3, PI / 2, 1, { near: true, idle: 'aisleE' }); inside(g, 'worker', 'standing', hx + 1, y0 + 15.4, 0.3, PI, 2); who(g, 'worker', 'carrying', xm + 3, y0 + 0.27 * L, 0.3, PI, 2, { near: true, idle: 'aisleE' });
   inside(g, 'man', 'talking', xm - 3, ya, 0.3, face(xm - 3, ya, xm, ya + 1.4), 2); inside(g, 'man', 'standing', xm, ya + 1.4, 0.3, face(xm, ya + 1.4, xm - 3, ya), 3);
   [[hx + 13, y0 + 5, 1], [hx + 14.5, y0 + 14.5, 2]].forEach(([x, y, s]) => place(g, 'sacks', x, y, 0.3, { variant: 'jute small pile', heading: s * 2, seed: 1, near: true })); decal(g, hx + 6, y0 + 9, 13, 11, 'paddy', 0.4, 0.3); decal(g, hx, y0 + 16, 10, 6, 'dust', 0, 0.3);
   [y0 + 3, G.y2 - 3].forEach(y => decal(g, xm, y, 8, 34, 'tracks', 0, 0.3)); wd.forEach(y => decal(g, x0 + 2, y, 9, 18, 'dust', PI / 2, 0.3)); [0.35, 0.72].forEach(k => decal(g, xm + 2, y0 + k * L, 10, 40, 'dust', 0, 0.3));
-  (o.trucks || []).forEach(([x, y, a]) => truck(g, x, y, a, true, { variant: 'paddy sacks' }));
+  (o.trucks || []).forEach(([x, y, a]) => truck(g, x, y, a, true, { variant: 'paddy sacks', idle: 'bagE' }));
   tag(g, G, o.card);
   label(g, o.title || 'Paddy godown', xm, G.y1 + L / 2, 36, 'major', 1);
   label(g, 'Belt into the paddy store’s intake → saila', (x0 + 44) / 2, Math.min(G.y1, 192) - 3, 21, '', 2);
@@ -398,7 +398,7 @@ function frontLawn(parent) {
   [[142, 497, [0, 2]], [164, 497, []], [142, 479, []], [164, 479, [3, 0]]].forEach(([x, y, s]) => bench(f, x, y, 0.56, face(x, y, 153, 488), s));      // round the fountain
   [[148.6, 471], [157.4, 505], [126, 483.6], [180, 492.4]].forEach(([x, y], i) => place(f, 'lamp', x, y, 0.5, { variant: 'double arm', heading: i < 2 ? PI / 2 : 0, height: 13 }));
   trees(f, [[118, 468, 0.48, 0], [118, 506, 0.5, 0], [184, 468, 0.46, 0], [184, 506, 0.5, 0], [132, 494, 0.4, 0], [174, 482, 0.4, 0]], 41);
-  who(f, 'woman', 'walking', 154.5, 502, 0.64, PI, 2); who(f, 'man', 'walking', 171, 488.6, 0.64, PI / 2, 1); who(f, 'worker', 'raking', 129, 495, 0.56, 1.9);   // in from the visitor parking and from the main road; the gardener
+  who(f, 'woman', 'walking', 154.5, 502, 0.64, PI, 2); who(f, 'man', 'walking', 171, 488.6, 0.64, PI / 2, 1); who(f, 'worker', 'raking', 126, 495.5, 0.56, 1.9);   // in from the visitor parking and from the main road; the gardener
   tag(f, r, FRONT_LAWN_CARD);
   label(f, 'Mill front lawn', 153, 488, 8, 'major', 1);
   // south half: paving, hedges (gaps to the trolley strip on the west and the main road on the east), divider hedge to the lawn
@@ -426,7 +426,7 @@ export function mosque(parent) {
   box(m, 183, 454, 193, 460.5, 9, M.plaster, 0.5); box(m, 182.6, 453.6, 193.4, 460.9, 0.5, M.slab, 9.5); cyl(m, 190, 457, 1.6, 3.5, M.darkMetal, 10, 12);
   [455, 458].forEach(y => box(m, 182.8, y - .1, 183.1, y + 2.1, 6.6, M.wood, 0.5));
   // two at prayer, one going in, one at the taps, one at the gateway
-  who(m, 'man', 'standing', 180.2, 429.5, 2.53, PI / 2, 2); who(m, 'man', 'standing', 180.2, 438.5, 2.53, PI / 2, 3); who(m, 'man', 'walking', 186.2, 434, 2.43, PI / 2, 1); who(m, 'man', 'sitting', 166.5, 457.35, 0.5, 0, 3); who(m, 'man', 'walking', 193.4, 438.6, 0.38, PI / 2, 2);
+  who(m, 'man', 'standing', 180.2, 429.5, 2.53, PI / 2, 2); who(m, 'man', 'standing', 180.2, 438.5, 2.53, PI / 2, 3); who(m, 'man', 'walking', 186.2, 434, 2.43, PI / 2, 1, { idle: 'mosqueE' }); who(m, 'man', 'sitting', 166.5, 457.35, 0.5, 0, 3); who(m, 'man', 'walking', 193.4, 438.6, 0.38, PI / 2, 2, { idle: 'mosqueE' });
   tag(m, { x1: 151, y1: 411, x2: 195.2, y2: 461 }, MOSQUE_CARD);
   label(m, 'Mosque', 168, 434, 42, 'major', 1);
 }

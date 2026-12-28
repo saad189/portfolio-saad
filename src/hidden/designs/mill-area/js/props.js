@@ -17,6 +17,7 @@
 //     route     { a: [x, y], b: [x, y], speed: 45 }   a vehicle that may drive from a to b and start again at a (ft per second, same frame as x, y)
 //     walk      { a: [x, y], b: [x, y], speed: 4 }    a person who may walk from a to b and back
 //               both only tag it: without movement (js/motion.js) it stands at x, y
+//     idle      'paddy rakers': hidden while a route or job with one of these ids runs (js/work.js, which moves the trucks and people at work)
 //   The old builders (truck, car, tractor, person, waterTank, acUnit, trees) place models too; give these options as their last argument, plus
 //     o.z for the height of the floor under a vehicle (0.3 if left out, the usual paving) and o.model ('woman', 'guard') for person(). car() never picks the 17 ft pickup by itself.
 //
@@ -25,8 +26,8 @@
 //
 // MODELS: variants (size across × along × high in ft, front to the north). Origin: centre of the footprint, standing on z.
 //   cow standing|grazing|lying|calf (2×6.6×4.9)      buffalo standing|grazing|lying (2.4×7.4×4.4)      goat standing|browsing|lying|kid (1×3.8×4.5)      hen hen|pecking|rooster
-//   man standing|walking|talking|sitting (seat 1.8 ft high)      woman standing|walking|carrying      worker raking|carrying|shovelling|standing      guard standing|saluting
-//   truck 'paddy sacks'|empty|tarpaulin (8×29.6×12.6)      tanker 'cream and red'|'cream and green' (7.8×32×9.3)      tractor 'with paddy trolley'|'empty trolley' (7×24.8×7)|'tractor only' (5.8×10.2×7)
+//   man standing|walking|talking|writing|sitting (seat 1.8 ft high)      woman standing|walking|carrying      worker raking|carrying|carrying jute|shovelling|sweeping|standing|walking      guard standing|saluting
+//   truck 'paddy sacks'|empty|tarpaulin|'white sacks' (8×29.6×12.6)      tanker 'cream and red'|'cream and green' (7.8×32×9.3)      tractor 'with paddy trolley'|'empty trolley' (7×24.8×7)|'tractor only' (5.8×10.2×7)
 //   car sedan (6.4×14.6×4.8)|hatchback (5.6×10.8×4.7)|pickup (6.6×17.2×5.9)      motorbike parked|'with milk cans' (2.2×6×3.3)      rickshaw empty|loaded (4.4×10.8×6)
 //   shisham mature (27×27×32)|young (12×12×15.7)      eucalyptus tall (54 high)|row (50 high)      palm 'date palm' (27 high)|small (9 high)
 //   shrub 'round hedge plant'|bougainvillea|roses|'potted plant'      wheat green|ripe|paddy      vegetables cabbage|tomato|okra|seedlings      grass lawn|'long grass' (these three are 10 × 10 ft tiles)
@@ -69,7 +70,7 @@ function shape(key, lod) {
 }
 function pool(e, lod) {
   const k = e.key + '|' + lod + (e.mover ? '|m' : ''); if (pools.has(k)) return pools.get(k);
-  const n = entries.filter(x => x.key === e.key && x.mover === e.mover).length, q = { n: 0, list: [], meshes: [] };
+  const n = entries.filter(x => x.key === e.key && x.mover === e.mover).length, q = { n: 0, on: 0, list: [], meshes: [] };
   q.meshes = shape(e.key, lod).parts.map(o => {
     const m = new THREE.InstancedMesh(o.geometry, o.material, n); m.name = k; m.userData.pool = q;
     m.castShadow = o.castShadow && !(moving && e.mover) && o.geometry.attributes.position.count / 3 > shape(e.key, lod).tris * 0.05;   // not a car's windows and trims: a draw each for a shadow nobody sees
@@ -85,14 +86,16 @@ function fit(e) {
   if (!s.click) { s.click = new THREE.BoxGeometry(...b.getSize(_v).toArray()); b.getCenter(_v); s.click.translate(_v.x, _v.y, _v.z); }
   e.p.geometry = s.click;                                                  // for the selection box only: a marker is not a mesh, so it is never drawn
   e.p.updateWorldMatrix(true, false);
-  e.r = b.getSize(_v).length() / 2 * e.p.matrixWorld.getMaxScaleOnAxis(); e.ok = true;
+  e.r = b.getSize(_v).length() / 2 * (d.work ? 1 : e.p.matrixWorld.getMaxScaleOnAxis()); e.ok = true;   // what works may be growing just now
 }
 const reach = (e) => 40 + (BIG.has(e.model) ? 10 : 6) * e.r;               // ft: nearer than this = close version
 const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
 function put(e, lod) {
-  const q = pool(e, lod), i = q.n++; e.lod = lod; e.q = q; e.i = i; q.list[i] = e;
-  for (const m of q.meshes) { m.setMatrixAt(i, e.p.matrixWorld); m.setColorAt(i, _c.set(e.status ?? e.tint ?? 0xffffff)); }
+  const q = pool(e, lod); e.lod = lod; e.q = q; e.out = !!e.off; set(e, q.n++); if (!e.out) swap(e, q.on++);
 }
+function set(e, i) { const q = e.q; e.i = i; q.list[i] = e; for (const m of q.meshes) { m.setMatrixAt(i, e.p.matrixWorld); m.setColorAt(i, _c.set(e.status ?? e.tint ?? 0xffffff)); } }
+// a look that is not seen now (e.off, js/work.js) keeps its place in the pool, behind the q.on that are drawn
+function swap(e, i) { if (e.i === i) return; const o = e.q.list[i]; set(o, e.i); set(e, i); }
 
 // asked for as soon as this file runs, so they come in while main.js draws the surfaces
 const loading = Promise.all(MODELS.flatMap(([, ms]) => ms.map(m => m[0])).filter(id => id !== 'surfaces').map(async id => {
@@ -114,10 +117,12 @@ export const props = {
     cap = CAP[o.level] ?? CAP.medium; picture = PICTURE[o.level]; moving = !!o.moving; this.group.name = 'props'; scene.add(this.group); scene.updateMatrixWorld(true);
     PLACED.forEach(p => {
       const d = p.userData.place, m = models[d.model]; if (!m) { this.problems.push(`unknown model '${d.model}'`); return; }
+      if (cap && !d.walk && !d.work && (d.variant === 'walking' || (d.variant === 'carrying' && d.model !== 'woman'))) d.variant = 'standing';   // where others move, nobody is stuck in the middle of a step (Low is a still picture)
       if (d.variant !== undefined && !m.variants.includes(d.variant)) { this.problems.push(`unknown variant '${d.variant}' of ${d.model}`); d.variant = undefined; }
-      const n = SEEDS[d.model] ?? SEEDS_ELSE, seed = ((Math.round(d.seed) - 1) % n + n) % n + 1, e = { p, model: d.model, key: `${d.model}|${d.variant ?? m.variants[0]}|${seed}`, tint: d.tint, near: !!d.near, mover: !!(d.route || d.walk), copy: null, lod: 1 };
+      const n = SEEDS[d.model] ?? SEEDS_ELSE, seed = ((Math.round(d.seed) - 1) % n + n) % n + 1, e = { p, model: d.model, key: `${d.model}|${d.variant ?? m.variants[0]}|${seed}`, tint: d.tint, near: !!d.near, mover: !!(d.route || d.walk || d.work), off: false, out: false, copy: null, lod: 1 };
       for (let a = p; a; a = a.parent) if (/^variant\d$/.test(a.name)) e.copy = copies.find(c => c.g === a) || copies[copies.push({ g: a, pts: [], seen: true }) - 1];   // the six side-by-side copies
       if (e.copy) e.copy.pts.push(new THREE.Vector3().setFromMatrixPosition(p.matrixWorld));
+      p.updateMatrixWorld = () => {};                                    // three would work out the places of all 7,900 markers in every frame; whoever moves or reads one does it for that one (updateWorldMatrix)
       p.userData.entry = e; entries.push(e); if (e.mover) this.movers.push(p);
     });
     copies.forEach(c => { c.ball = new THREE.Sphere().setFromPoints(c.pts); c.ball.radius += 30; });
@@ -141,7 +146,7 @@ export const props = {
 
   refresh(camera, cut = 0) {
     const st = this.stats = { hidden: 0, near: 0, far: 0, copy: 0, drawn: 0, close: 0, tris: 0 }, close = []; let left = cap;
-    for (const q of pools.values()) q.n = 0;
+    for (const q of pools.values()) q.n = q.on = 0;
     for (const e of entries) {
       e.q = null; if (!shown(e.p)) { st.hidden++; continue; }
       if (!e.c) { e.p.updateWorldMatrix(true, false); e.c = new THREE.Vector3().setFromMatrixPosition(e.p.matrixWorld); }
@@ -157,11 +162,11 @@ export const props = {
     close.sort((a, b) => a.k - b.k); queue = [];
     for (const e of close) {
       const s = shapes.get(e.key + '|0'); if (!s && left > 0 && !queue.includes(e.key)) queue.push(e.key);
-      if (s && s.tris <= left) { left -= s.tris; st.close++; put(e, 0); } else { if (s) left = 0; put(e, 1); }
+      if (s && s.tris <= left) { if (!e.off) left -= s.tris; st.close++; put(e, 0); } else { if (s) left = 0; put(e, 1); }
     }
     for (const q of pools.values()) for (const m of q.meshes) {
-      m.count = q.n; m.visible = q.n > 0; if (!q.n) continue;
-      m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; m.boundingSphere = null; st.tris += q.n * m.geometry.attributes.position.count / 3;
+      m.count = q.on; m.visible = q.on > 0; if (!q.n) continue;
+      m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; m.boundingSphere = null; st.tris += q.on * m.geometry.attributes.position.count / 3;
     }
     _last.copy(camera.position); this.dirty = again = false;
   },
@@ -170,8 +175,12 @@ export const props = {
   sync(p) {
     const e = p.userData.entry; if (!e.ok) return;
     p.updateWorldMatrix(false, false); e.c.setFromMatrixPosition(p.matrixWorld); if (!e.q) return;
-    for (const m of e.q.meshes) { m.setMatrixAt(e.i, p.matrixWorld); m.instanceMatrix.needsUpdate = true; m.boundingSphere = null; }
-    if (cap && (_last.distanceTo(e.c) < reach(e)) === !!e.lod) again = true;
+    this.write(e); if (cap && (_last.distanceTo(e.c) < reach(e)) === !!e.lod) again = true;
+  },
+
+  write(e) {
+    const q = e.q, turned = e.off !== e.out; if (turned) { e.out = e.off; swap(e, e.off ? --q.on : q.on++); }
+    for (const m of q.meshes) { m.setMatrixAt(e.i, e.p.matrixWorld); m.instanceMatrix.needsUpdate = true; m.boundingSphere = null; if (turned) { m.count = q.on; m.visible = q.on > 0; m.instanceColor.needsUpdate = true; } }
   },
 
   // the marker behind a hit on the pool, else the object itself

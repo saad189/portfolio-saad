@@ -43,7 +43,7 @@ export function build(scene) {
   shutter(b, 33, 25, 'E', 10, 12, false, true);
   tag(b, R.boiler, { name: 'Boiler house', status: 'new', notes: 'Husk-fired fire-tube boiler (≈8 ft shell on saddles) with a screw feeder from the husk store next door, ID fan, multicyclone dust collector and a ≈95 ft chimney. Steam runs north to the saila plant on a pipe rack at 14 ft.', round: 2 });
   label(b, 'Boiler', 16, 32, 30, '', 1);
-  place(b, 'worker', 21, 45, 0.2, { variant: 'shovelling', heading: Math.PI / 2, seed: 1, near: true }); decal(b, 17.5, 46, 12, 9, 'dust', 0, 0.2);   // fireman at the furnace
+  place(b, 'worker', 21, 45, 0.2, { variant: 'shovelling', heading: Math.PI / 2, seed: 1, near: true, idle: 'firemanC' }); decal(b, 17.5, 46, 12, 9, 'dust', 0, 0.2);   // fireman at the furnace
   cutLabel(b, 'Boiler shell', 15, 31, 14); cutLabel(b, 'Multicyclone', 38.75, 34.5, 22);
   mergeByMaterial(b);
 
@@ -80,9 +80,9 @@ export function millHall(parent, dx = 0, info = null) {
   box(h, 135, 41, 141, 43, 2.6, M.machineBlue, 0.2); box(h, 137, 39, 139, 40.5, 4.5, M.machine, 0.2);
   [[144, 152], [155, 163], [166, 174]].forEach(([x1, x2], i) => [[18.5, 24], [36, 44], [56, 64], [76, 84], [96, 107]].forEach(([y1, y2], j) => pallets(h, x1, y1, x2, y2, [10.8, 9, 7.2, 10.8, 5.4, 9][(i + j) % 6])));
   // the packer's men: one at the machine, one with a bag for the pallet; another takes a bag to a dock
-  place(h, 'man', 137.6, 45.4, 0.2, { variant: 'standing', heading: Math.PI, seed: 2, near: true }); place(h, 'worker', 144.5, 47.4, 0.2, { variant: 'carrying', heading: Math.PI / 4, seed: 1, near: true });
+  place(h, 'man', 137.6, 45.4, 0.2, { variant: 'standing', heading: Math.PI, seed: 2, near: true }); place(h, 'worker', 144.5, 47.4, 0.2, { variant: 'carrying', heading: Math.PI / 4, seed: 1, near: true, idle: 'hallC' });
   place(h, 'sacks', 140.6, 51, 0.2, { variant: 'pallet stack', seed: 1, near: true }); place(h, 'sacks', 140, 42, 2.8, { variant: 'single', heading: 0, seed: 2, near: true, scale: 0.8 });
-  place(h, 'worker', 170, 50, 0.2, { variant: 'carrying', heading: -Math.PI / 2, seed: 2, near: true });
+  place(h, 'worker', 170, 50, 0.2, { variant: 'carrying', heading: -Math.PI / 2, seed: 2, near: true, idle: 'hallC' });
   // paddy from the saila tempering bins: enclosed belt gallery ≈28 ft up across the yard, one trestle
   strut(h, [46.5 - dx, 157, 27.7], [59.5, 106, 27.2], 3, M.steelGreen);
   if (!dx) {
@@ -112,13 +112,13 @@ function riceLanes(g, R) {
   const ag = new THREE.ShapeGeometry(ash); ag.rotateX(-Math.PI / 2);
   [[170, 8, Math.PI / 2], [128, 8, Math.PI / 2], [86, 8, Math.PI / 2], [50.6, 34, 0], [50.6, 84, 0], [132, 118, -Math.PI / 2], [176, 118, -Math.PI / 2], [186.8, 100, Math.PI], [186.8, 24, Math.PI]]
     .forEach(([x, y, r]) => { const a = new THREE.Mesh(ag, M.whitePaint); a.position.copy(P(x, y, 0.36)); a.rotation.y = r; ln.add(a); });
-  truck(ln, 110, 8, Math.PI / 2, true); truck(ln, 50.6, 62, 0, false); truck(ln, 152, 118, -Math.PI / 2, true); truck(ln, 186.8, 62, Math.PI, true);
+  truck(ln, 110, 8, Math.PI / 2, true, { idle: 'paddy trolley' }); truck(ln, 50.6, 62, 0, false, { idle: 'paddy trolley' }); truck(ln, 152, 118, -Math.PI / 2, true, { idle: 'paddy trolley' }); truck(ln, 186.8, 62, Math.PI, true, { idle: 'riceC riceE' });
   tractor(ln, 70, 142, Math.PI / 2, true, 0, { z: 0.2 });
   // the trolley waits its turn: its driver talks to the yard man; a mill hand walks along the plant; bags go from a dock onto the truck under the checker's eye
   place(ln, 'man', 66.5, 149, 0.2, { variant: 'talking', heading: -Math.PI / 2, seed: 1 }); place(ln, 'man', 69.8, 149.4, 0.2, { variant: 'standing', heading: Math.PI / 2, seed: 3 });
-  place(ln, 'man', 47.5, 120, 0.2, { variant: 'walking', heading: 0, seed: 2, walk: { a: [47.5, 114], b: [47.5, 162], speed: 4 } });
-  place(ln, 'worker', 180.6, 69, 0.3, { variant: 'carrying', heading: -Math.PI / 2, seed: 1 }); place(ln, 'man', 180.4, 60, 0.3, { variant: 'standing', heading: -0.6, seed: 2 });
-  place(ln, 'worker', 180.4, 51, 0.3, { variant: 'carrying', heading: -Math.PI / 2, seed: 2 });
+  place(ln, 'man', 47.5, 120, 0.2, { variant: 'walking', heading: 0, seed: 2, walk: { a: [47.5, 114], b: [47.5, 162], speed: 4 }, idle: 'paddy trolley riceC plantC' });
+  place(ln, 'worker', 180.6, 69, 0.3, { variant: 'carrying', heading: -Math.PI / 2, seed: 1, idle: 'riceC riceE' }); place(ln, 'man', 180.4, 60, 0.3, { variant: 'standing', heading: -0.6, seed: 2, idle: 'riceC riceE' });
+  place(ln, 'worker', 180.4, 51, 0.3, { variant: 'carrying', heading: -Math.PI / 2, seed: 2, idle: 'riceC riceE' });
   // tyre marks in the lanes and at the dock turn, dust at the docks, spilt paddy under the trolley, oil in the parking bays
   [[50.6, 30, 0], [50.6, 92, 0], [186.8, 30, 0], [186.8, 92, 0], [90, 8, 1.57], [150, 8, 1.57], [140, 118, 1.57]].forEach(([x, y, r]) => decal(ln, x, y, 8, 26, 'tracks', r, x > 180 ? 0.3 : 0.2));
   [30, 50, 70, 90].forEach(y => decal(ln, 181.5, y, 7, 13, 'dust', 0, 0.3)); decal(ln, 77, 142, 14, 12, 'paddy', 0.2, 0.2); [146, 164].forEach(y => decal(ln, 178, y, 4, 5, 'oil', y, 0.27));

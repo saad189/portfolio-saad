@@ -10,7 +10,7 @@
 // userData.extOnly (Extended only); the rest of userData.back shows in both. context.js: today's trees south of the cut carry superOff.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M, P, box, slab, slabR, segBox, cyl, label, tag, trees, truck, car, person, tractor, strut, plants, crop, fruits, pick, basin, trough, solarArray, place, decal,
+import { M, P, box, slab, slabR, segBox, cyl, boom, label, tag, trees, truck, car, person, tractor, strut, plants, crop, fruits, pick, basin, trough, solarArray, place, decal,
   waterTank, rng, shutter, railRect, elevator, mergeByMaterial, floorsBlock, acUnit, desk, bed, footpath, FOOTPATH_CARD } from '../lib.js';
 import { staffFlats } from './front.js';
 
@@ -245,12 +245,13 @@ function backGate(on) {
   [-68, -44].forEach(y => { box(bg, 438.2, y - 1.8, 441.8, y + 1.8, 17, M.brick); box(bg, 437.8, y - 2.2, 442.2, y + 2.2, 1, M.plaster, 17); });
   box(bg, 439.3, -66, 440.7, -46, 3.4, M.plaster, 13.6);
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(20, 3), BM().backSign); sg.position.copy(P(440.75, -56, 15.3)); sg.rotation.y = Math.PI / 2; bg.add(sg);
+  [[[440, -66.2], [468, -66.2], [474, -62], [440, -62]], [[440, -50], [474, -50], [464, -45.8], [440, -45.8]]].forEach(p => slab(bg, p, 0.15, M.gravel, -0.05));   // the street is as wide as the gate in front of it: trucks turn there
   slidingGate(bg, 'y', 440, -66.2, -45.8, -2.6, 1);                                                             // v32: sliding gate, parks inside along the wall towards the guard room
   box(bg, 424, -40, 436, -30, 9, M.house); box(bg, 423.6, -40.4, 436.4, -29.6, 0.6, M.slab, 9); box(bg, 430, -40.2, 434, -40, 4, M.glass, 3.5);
-  box(bg, 435.5, -67.5, 436.8, -66.2, 4, M.yellow); for (let i = 0; i < 4; i++) box(bg, 435.8, -66 + i * 2.6, 436.3, -63.4 + i * 2.6, 0.4, i % 2 ? M.whitePaint : M.trimRed, 3.6);
+  box(bg, 435.5, -67.5, 436.8, -66.2, 4, M.yellow); boom(bg, -66, -55.6, 436.05, 4, true);
   // weighbridge 2: 80 t pit-type platform in the inbound (south) lane, cabin on the flour-yard side
   place(bg, 'weighbridge', 390, -62, -0.7, { variant: 'cabin to the right' });                                                         // sunk: its deck is 1.1 ft high, this one is a pit type
-  truck(bg, 390, -62, Math.PI / 2, true, { z: 0.39 });
+  truck(bg, 390, -62, Math.PI / 2, true, { z: 0.39, idle: 'riceE' });
   // v32: trolley waiting lane moved to the south side of the link, in front of the silos (10 bays, nose-out onto the link)
   const TL = BACK.trolleys;
   for (let i = 0; i <= 10; i++) { const x = TL.x1 + i * 16; box(bg, x - .2, TL.y1, x + .2, TL.y2, 0.05, M.whitePaint, 0.25, false); }
@@ -269,7 +270,7 @@ function backGate(on) {
   // two drivers sit facing each other, the tea man stands behind his counter, the guard watches the street
   person(bg, 372.8, -13, 0.22, M.kurta, false, { variant: 'sitting', heading: -Math.PI / 2, near: true, seed: 2 }); person(bg, 379.2, -11, 0.22, M.kurta, false, { variant: 'sitting', heading: Math.PI / 2, near: true, seed: 3 });
   person(bg, 396.5, -6, 0.22, M.kurta, false, { variant: 'standing', heading: Math.PI, near: true, seed: 1 });
-  person(bg, 431, -46.5, 0.25, M.kurta, false, { model: 'guard', variant: 'standing', heading: -Math.PI / 2 });
+  person(bg, 431, -46.5, 0.25, M.kurta, false, { model: 'guard', variant: 'standing', heading: -Math.PI / 2, idle: 'gateE' });
   label(bg, 'Back gate', 440, -56, 22, 'major', 1);
   label(bg, 'Weighbridge 2', 390, -62, 14, '', 2);
   label(bg, 'Trolley waiting lane · 10', 308, -86, 12, '', 2);
@@ -308,7 +309,7 @@ function solarShedQc(parent) {
   box(ql, 314, -35, 316.5, -20, 3, M.labBench, 0.2); box(ql, 356, -32, 360, -22, 6.5, M.steel, 0.2);
   box(ql, 331, -30, 339, -26, 2.6, M.wood, 0.2); person(ql, 335, -32, 0.8, M.kurta, false, { variant: 'standing', heading: 0, near: true, seed: 2 }); person(ql, 325, -18.4, 0.8, M.kurta, false, { variant: 'standing', heading: 0, near: true, seed: 3 });
   [-34, -29].forEach(y => acUnit(ql, 362.2, y, 0.22, { heading: -Math.PI / 2 }));                    // AC units at its east wall
-  cyl(ql, 365, -43.2, 0.6, 16, M.steelBlue, 0, 10); strut(ql, [365, -43.2, 15.4], [372, -62, 15.4], 0.6, M.steelBlue); strut(ql, [372, -62, 15], [372, -62, 6], 0.25, M.steel);
+  cyl(ql, 365, -43.2, 0.6, 16, M.steelBlue, 0, 10); strut(ql, [365, -43.2, 15.4], [372, -62, 15.4], 0.6, M.steelBlue); strut(ql, [372, -62, 15], [372, -62, 13.6], 0.25, M.steel); strut(idle(ql, 'riceE'), [372, -62, 13.6], [372, -62, 6], 0.25, M.steel);   // drawn up when trucks pass
   tag(ql, L, QC_CARD);
   label(ql, 'QC lab (under the solar shed)', 337, -26, 14, '', 1);
   person(so, 262, -26, 0.22, M.kurta, false, { variant: 'walking', heading: -Math.PI / 2, walk: { a: [240, -26], b: [306, -26], speed: 4 } });
@@ -334,7 +335,7 @@ function riceBlock(on) {
   const L = BACK.laneExt, ln = new THREE.Group(); ln.name = 'dryingSouthLane'; rE.add(ln);
   slabR(ln, L, 0.24, M.concrete);
   box(ln, L.x1, L.y1 - 0.4, L.x2, L.y1, 0.6, M.stone, 0, false);                                      // kerb on the farm side
-  tractor(ln, 64, -202, Math.PI / 2, true, 0, { z: 0.24 }); decal(ln, 120, -201.5, 8, 44, 'tracks', Math.PI / 2, 0.24); decal(ln, 150, -198, 14, 8, 'paddy', 0.2, 0.24);
+  tractor(idle(ln, 'trolleyE'), 64, -202, Math.PI / 2, true, 0, { z: 0.24 }); decal(ln, 120, -201.5, 8, 44, 'tracks', Math.PI / 2, 0.24); decal(ln, 150, -198, 14, 8, 'paddy', 0.2, 0.24);
   tag(ln, L, LANE_EXT_CARD);
   label(ln, 'Lane along the drying floor’s south edge', 120, -202, 2, 'road', 2);
   // ---- belt: tipping pit on the drying floor's north edge → screw → bucket elevator → enclosed gallery at 25 ft over the back lane and up the
@@ -347,7 +348,7 @@ function riceBlock(on) {
   box(bl, 45.5, -28, 46.5, -16, 1, M.steelDark, 0.6);                                          // screw from the pit to the elevator
   elevator(bl, 46, -14, 30);
   place(bl, 'paddyheap', 46, -33, 0.38, { scale: [0.55, 0.45, 0.5] }); decal(bl, 46, -41, 16, 8, 'paddy', 0, 0.3); decal(bl, 56, -32, 7, 12, 'paddy', 0.3, 0.3);   // dried paddy pushed onto the grate
-  person(bl, 43.6, -41.2, 0.3, M.kurta, true, { variant: 'shovelling', heading: 0 }); person(bl, 50, -42, 0.3, M.kurta, true, { variant: 'raking', heading: 0.2, seed: 2 });
+  person(bl, 43.6, -41.2, 0.3, M.kurta, true, { variant: 'shovelling', heading: 0, idle: 'beltE' }); person(bl, 50, -42, 0.3, M.kurta, true, { variant: 'raking', heading: 0.2, seed: 2, idle: 'beltE' });
   box(bl, 45.6, -14, 47.4, 84, 2.4, M.steelGreen, 25);
   [-4, 24, 54].forEach(y => { box(bl, 43.6, y - .4, 44.4, y + .4, 24.4, M.steelDark); box(bl, 43.6, y - .35, 47.4, y + .35, 0.6, M.steelDark, 24.4); });
   strut(bl, [46.5, 83.5, 25.5], [40, 91.5, 6], 1.3, M.steelGreen);
@@ -357,6 +358,9 @@ function riceBlock(on) {
 
 // ---- drying floor: concrete, drains on both long edges. North to south: strips of paddy drying (some raked into rows), then a band along the
 // south edge where trolleys tip wet paddy in heaps; dried paddy is bagged at the north-east corner (v44: laid out from D, any width)
+// a group that is hidden while one of these is at work (js/work.js)
+const idle = (parent, ids) => { const g = new THREE.Group(); g.userData.idle = ids; parent.add(g); return g; };
+
 export function dryingFloor(parent, D, card, text = 'Drying floor · all the drying') {
   const df = new THREE.Group(); df.name = 'dryingFloor'; parent.add(df);
   slabR(df, D, 0.3, M.concrete);
@@ -372,17 +376,17 @@ export function dryingFloor(parent, D, card, text = 'Drying floor · all the dry
     strips.push([x, y1, y2, rows]);
   }
   const mid = D.y1 + 15, W = D.x2 - D.x1, xt = D.x1 + W * 0.3;                                    // the tipping band
-  tractor(df, xt, mid, Math.PI / 2, true, 0.35); heap(xt + 21.5, mid, 0.72, 1);
+  const tip = idle(df, 'trolleyE trolleyS'); tractor(tip, xt, mid, Math.PI / 2, true, 0.35); heap(xt + 21.5, mid, 0.72, 1);
   heap(xt + 42, mid + 5, 0.85, 2); heap(xt + 53, mid - 4, 0.7, 3); decal(df, xt + 32, mid, 40, 20, 'paddy', 0, 0.3);
-  person(df, xt + 36.5, mid + 9, 0.3, M.kurta, true, { variant: 'shovelling', heading: face(0, 4, 5.5, 0) });
-  tractor(df, D.x2 - 9, D.y1 + (D.y2 - D.y1) * 0.5, Math.PI, true, 0); decal(df, D.x2 - 9, (D.y1 + D.y2) / 2 + 34, 8, 44, 'tracks', 0, 0.3); decal(df, D.x2 - 30, D.y1 + 9, 8, 40, 'tracks', Math.PI / 2, 0.3);
+  person(df, xt + 36.5, mid + 9, 0.3, M.kurta, true, { variant: 'shovelling', heading: face(0, 4, 5.5, 0), idle: 'spreadE spreadS' });
+  tractor(tip, D.x2 - 9, D.y1 + (D.y2 - D.y1) * 0.5, Math.PI, true, 0); decal(df, D.x2 - 9, (D.y1 + D.y2) / 2 + 34, 8, 44, 'tracks', 0, 0.3); decal(df, D.x2 - 30, D.y1 + 9, 8, 40, 'tracks', Math.PI / 2, 0.3);
   // people turn the paddy, each in the middle of a strip, looking along it
-  [[1, 0.35, 0], [4, 0.6, 1], [6, 0.3, 0], [7, 0.75, 1]].forEach(([k, f, back], i) => { const t = strips[k]; if (t && !t[3]) person(df, t[0], t[1] + (t[2] - t[1]) * f, 0.42, M.kurta, true, { heading: back ? Math.PI : 0, seed: i }); });
-  if (strips[2]) person(df, strips[2][0], strips[2][1] + (strips[2][2] - strips[2][1]) * 0.45, 0.3, M.kurta, true, { heading: Math.PI, seed: 2 });   // between the two rows
+  [[1, 0.35, 0], [4, 0.6, 1], [6, 0.3, 0], [7, 0.75, 1]].forEach(([k, f, back], i) => { const t = strips[k]; if (t && !t[3]) person(df, t[0], t[1] + (t[2] - t[1]) * f, 0.42, M.kurta, true, { heading: back ? Math.PI : 0, seed: i, idle: 'rakersE rakersS' }); });
+  if (strips[2]) person(df, strips[2][0], strips[2][1] + (strips[2][2] - strips[2][1]) * 0.45, 0.3, M.kurta, true, { heading: Math.PI, seed: 2, idle: 'rakersE rakersS' });   // between the two rows
   // bagging corner
   const bx = D.x2 - 22, by = D.y2 - 7; heap(bx - 9, by, 0.5, 4); decal(df, bx - 6, by - 1, 18, 11, 'paddy', 0, 0.3);
   [[0, 0], [6, 1], [12, 0]].forEach(([dx, dy], i) => place(df, 'sacks', bx + dx, by + dy, 0.3, { variant: i < 2 ? 'jute pallet stack' : 'jute small pile', seed: i }));
-  person(df, bx - 3.4, by - 3.4, 0.3, M.kurta, true, { variant: 'carrying', heading: face(-3.4, -3.4, 0, 0) });
+  person(df, bx - 3.4, by - 3.4, 0.3, M.kurta, true, { variant: 'carrying', heading: face(-3.4, -3.4, 0, 0), idle: 'loadE' });
   tag(df, D, card);
   label(df, text, (D.x1 + D.x2) / 2, (D.y1 + D.y2) / 2, 4, 'major', 1);
 }
@@ -405,9 +409,9 @@ function flourBlock(on) {
   for (let x = 413; x < 428; x += 1.5) box(sg, x - .1, -159.5, x + .1, -148.5, 0.32, M.steel, 0, false);
   [[410, -166], [430, -166], [410, -142], [430, -142]].forEach(([x, y]) => box(sg, x - .35, y - .35, x + .35, y + .35, 18, M.steel));
   const cr = box(sg, 408, -168, 432, -140, 0.4, M.roof, 18.2); cr.rotation.z = 0.03;
-  truck(sg, 420, -176, Math.PI, true, { z: 0.22 });
-  place(sg, 'paddyheap', 420, -153.5, 0.3, { scale: [0.6, 0.35, 0.5] }); decal(sg, 420, -146, 18, 9, 'paddy', 0, 0.22); decal(sg, 407, -157, 8, 14, 'paddy', 0.4, 0.22); decal(sg, 420, -188, 8, 26, 'tracks', 0, 0.22);
-  person(sg, 411.4, -152, 0.22, M.kurta, true, { variant: 'shovelling', heading: -Math.PI / 2 }); person(sg, 427, -163.5, 0.22, M.kurta, false, { variant: 'standing', heading: face(427, -163.5, 420, -155) });   // one at the grate, one watching the load run out
+  truck(sg, 420, -176, Math.PI, true, { z: 0.22, idle: 'wheatE' });
+  place(sg, 'paddyheap', 420, -153.5, 0.3, { scale: [0.6, 0.35, 0.5], idle: 'wheatE' }); decal(sg, 420, -146, 18, 9, 'paddy', 0, 0.22); decal(sg, 407, -157, 8, 14, 'paddy', 0.4, 0.22); decal(sg, 420, -188, 8, 26, 'tracks', 0, 0.22);
+  person(sg, 411.4, -152, 0.22, M.kurta, true, { variant: 'shovelling', heading: -Math.PI / 2, idle: 'wheatE' }); person(sg, 427, -163.5, 0.22, M.kurta, false, { variant: 'standing', heading: face(427, -163.5, 420, -155), idle: 'wheatE' });   // one at the grate, one watching the load run out
   // bridge conveyor from the elevator head over the link road and the bran store into the mill's cleaning floor
   strut(sg, [430, SY + 4, 64], [410, 29, 56], 3, M.steelGreen);
   [-74, -22].forEach(y => { const t = (y - SY - 4) / (29 - SY - 4), x = 430 - 20 * t, z = 64 - 8 * t; box(sg, x - .6, y - .6, x + .6, y + .6, z - 1.5, M.steelGreen); });
@@ -468,7 +472,7 @@ function housesRow(on) {
     houseUnit(hg, x0, i);
   }
   person(hg, 290, -330.8, 0.5, M.kurta, false, { variant: 'walking', heading: Math.PI / 2, walk: { a: [398, -330.8], b: [250, -330.8], speed: 4 } });
-  person(hg, 352, -332, 0.5, M.kurta, false, { model: 'woman', variant: 'walking', heading: -Math.PI / 2 });
+  person(hg, 352, -332, 0.5, M.kurta, false, { model: 'woman', variant: 'walking', heading: -Math.PI / 2, idle: 'streetE' });
   tag(hg, BACK.housesExt, HOUSES_CARD);
   label(hg, 'Houses · 6 (on the second street)', 330, -302, 36, 'major', 1);
   cornerGarden(hg, 0);
@@ -576,7 +580,7 @@ export function guardPost(on, W = 412.5) {
   acUnit(rg, 436.8, -318.4, ZR + .6);
   // boom barrier across the link road in front of his window (shown down), painted stop line, speed breaker
   box(gq, 433.4, -335.6, 434.6, -334.4, 3.6, M.yellow, 0.25);
-  for (let i = 0; i < 7; i++) box(gq, 433.75, -335.6 - (i + 1) * 3, 434.25, -335.6 - i * 3, 0.4, i % 2 ? M.whitePaint : M.trimRed, 3.3);
+  boom(gq, -335.6, -356.6, 434, 7, true);
   box(gq, 433.6, -357.9, 434.4, -357.1, 3.3, M.steelDark, 0.25);
   box(gq, 431.4, -357.6, 432, -334.3, 0.04, M.whitePaint, 0.26, false);
   for (let i = 0; i < 6; i++) box(gq, 423.5, -357.6 + i * 3.9, 425.5, -355.65 + i * 3.9, 0.18, i % 2 ? M.yellow : M.steelDark, 0.25);
@@ -702,7 +706,7 @@ function solarFarm(on) {
     for (let k = 0; k < 14; k++) { const a = rh() * Math.PI * 2, d = k < 7 ? 1.6 + rh() * 2.6 : 7 + rh() * 8, cx = k < 7 ? x - 12 : x; place(sf, 'hen', cx + d * Math.cos(a), y + d * Math.sin(a), 0.1, { variant: k === 13 ? 'rooster' : k % 3 ? 'pecking' : 'hen', heading: rh() * 6.3 }); }   // half of them round the feeder
   });
   box(sf, 10, -309, 56, -297, 9, M.cladWhite); box(sf, 9.5, -309.5, 56.5, -296.5, 0.5, M.roof, 9); box(sf, 28, -309.2, 34, -308.9, 7, M.steelDark, 0.2);
-  person(sf, 86.4, -488, 0.1, M.kurta, false, { model: 'woman', variant: 'carrying', heading: face(86.4, -488, 88, -492) }); person(sf, 31, -312.4, 0.1, M.kurta, false, { model: 'woman', variant: 'walking', heading: 0, seed: 2 });   // one brings feed, one goes for the eggs
+  person(sf, 86.4, -488, 0.1, M.kurta, false, { model: 'woman', variant: 'carrying', heading: face(86.4, -488, 88, -492) }); person(sf, 31, -312.4, 0.1, M.kurta, false, { model: 'woman', variant: 'walking', heading: 0, seed: 2, idle: 'hensS' });   // one brings feed, one goes for the eggs
   person(sf, 143.8, -302, 0.1, M.kurta2, false, { heading: face(143.8, -302, 140, -299) });
   label(sf, 'Free-range hens under the panels', 97.5, -520, 10, '', 2);
   label(sf, 'Poultry house · egg room', 33, -303, 12, '', 2);
