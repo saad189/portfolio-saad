@@ -3,7 +3,7 @@
 // so south = left in the photos: elevators + pre-cleaner → steel tower with soak tanks → blower → column dryer → tempering bins.
 import * as THREE from 'three';
 import { SITE } from '../site.js';
-import { M, P, box, boxR, slabR, cyl, strut, panel, railRect, platform, stairFlight, hopper, coneTank, elevator, person, label, tag } from '../lib.js';
+import { M, P, box, boxR, slabR, cyl, strut, panel, railRect, platform, stairFlight, hopper, coneTank, elevator, person, label, tag, decal } from '../lib.js';
 
 const GREEN = () => M.steelGreen, BLUE = () => M.steelBlue;
 
@@ -89,7 +89,7 @@ export function build(parent) {
   hopper(g, 22, 140, 7.5, 14, 12, 2, 2, 6.5);                                             // cream discharge hopper
   boxR(g, { x1: 14, y1: 133, x2: 30, y2: 147 }, 8, M.panels, 14);                         // flared hot-air plenum
   box(g, 30, 136, 30.3, 137.8, 1.8, M.steelDark, 17); box(g, 30, 138.6, 30.3, 140.4, 1.8, M.steelDark, 17);   // inspection hatches
-  hopper(g, 22, 140, 22, 13, 11, 16, 14, 2, M.panels);
+  { const uv = hopper(g, 22, 140, 22, 13, 11, 16, 14, 2, M.panels).geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 14, uv.getY(i) * 2.3); }   // picture in feet
   boxR(g, { x1: 15.5, y1: 134.5, x2: 28.5, y2: 145.5 }, 36, M.panels, 24);                // main column
   box(g, 15.2, 134.2, 28.8, 145.8, 0.6, M.steelDark, 60);
   railRect(g, 15.2, 134.2, 28.8, 145.8, 60.6, M.railGreen);
@@ -126,7 +126,9 @@ export function build(parent) {
   tag(ic, null, { name: 'Intake conveyor (proposed)', status: 'new', size: '≈95 ft belt, enclosed', notes: 'In the photos the plant takes paddy in at its south end (short elevator + pre-cleaner). The belt (an intake hopper just inside the paddy store’s south end and an enclosed belt along the plot edge into the short elevator) was proposed because the old milling hall closed the east side. Since v23 the hall sits against the south wall and the east side is an open yard, so tractors and trucks can reach the intake directly again — the belt is now optional.', round: 2 });
 
   // people for scale (≈5.9 ft)
-  person(g, 36.5, 97.5, PAD); person(g, 40, 128, PAD);
+  // one man watches the pre-cleaner, one the blower, a third sweeps up spilt paddy at the intake
+  person(g, 36, 97.6, PAD, M.kurta, false, { variant: 'standing', heading: Math.atan2(4, -4), seed: 2 }); person(g, 40.4, 127, PAD, M.kurta2, false, { heading: Math.atan2(3, 2.5) });
+  person(g, 30.5, 98.8, PAD, M.kurta, true, { heading: 2.4, seed: 2 }); decal(g, 27, 96.5, 12, 8, 'paddy', 0.3, PAD); decal(g, 37, 91, 8, 8, 'paddy', 1, PAD); decal(g, 36, 131, 9, 8, 'oil', 0, PAD);
 
   tag(g, SITE.rice.saila, { name: 'Saila plant', status: 'existing', notes: 'Rebuilt from the site photos: 70 ft feed elevator, 46 ft intake elevator, pre-cleaner on a blue frame, a green-and-blue braced steel tower (decks at 15, 30 and 40 ft, blue-clad top bin to 59 ft with the orange railing), four stainless soak tanks plus two upper vessels, zigzag stair, blue hot-air blower with duct, ~60 ft green column dryer, and two blocks of green tempering bins on legs. Number of soak tanks behind the front pair (assumed 2) to confirm.', round: 2 });
   label(g, 'Saila plant', 23, 112, 66, 'major', 1);

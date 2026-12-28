@@ -2,8 +2,13 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { initTextures, initMaterials, M, LABELS, PICK, FREE } from './lib.js';
+import { initTextures, initMaterials, mergeByMaterial, M, LABELS, PICK, FREE } from './lib.js';
+import { props } from './props.js';
+import * as surfaces from './surfaces.js';
+import * as ground from './ground.js';
+import * as look from './look.js';
+import * as labels from './labels.js';
+import * as motion from './motion.js';
 const HWS = [], CUTS = [], OPTS = [], OPTS_OFF = [], UPPERS = [], UPPERS2 = [], FRONTS = [], MILLS = [], BACKS = [], BACKS_OFF = [], SUPERS = [], EXTS = [], SUPER_OFF = [], ULTRA_OFF = [], ULTRA_ONLY = [], DXS = [];
 import { BUILD_COSTS, STORAGE } from './costs.js';
 import * as context from './areas/context.js';
@@ -20,28 +25,22 @@ import * as extended from './areas/extended.js';
 import * as ultra from './areas/ultra.js';
 
 const wrap = document.getElementById('view');
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(wrap.clientWidth, wrap.clientHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
-wrap.appendChild(renderer.domElement);
+// quality: ?q=high|medium|low, else what the Quality menu saved, else low on phones and small screens, else medium
+const LEVELS = ['high', 'medium', 'low'], level = (() => {
+  let saved = null; try { saved = localStorage.getItem('gx3d.quality'); } catch (err) { /* storage unavailable */ }
+  const asked = [new URLSearchParams(location.search).get('q'), saved].find(q => LEVELS.includes(q));
+  return asked || (matchMedia('(pointer: coarse)').matches || window.innerWidth < 800 ? 'low' : 'medium');
+})();
+const renderer = look.create(wrap, level);
 const css = new CSS2DRenderer();
 css.setSize(wrap.clientWidth, wrap.clientHeight);
 css.domElement.className = 'css2d';
 wrap.appendChild(css.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xcfdde8);
-scene.fog = new THREE.Fog(0xcfdde8, 1400, 4200);
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.22;
-
 const camera = new THREE.PerspectiveCamera(38, wrap.clientWidth / wrap.clientHeight, 2, 9000);
-const controls = new OrbitControls(camera, css.domElement);
+const controls = new OrbitControls(camera, css.domElement); camera.userData.target = controls.target;
+look.init(scene, camera, level);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 25; controls.maxDistance = 2600;
 controls.screenSpacePanning = false;
@@ -61,30 +60,18 @@ controls.screenSpacePanning = false;
   ov.addEventListener('pointerdown', (e) => {
     const s = window.getSelection(); if (s && s.rangeCount && !s.isCollapsed) s.removeAllRanges();
     const a = document.activeElement; if (a && a !== document.body && typeof a.blur === 'function') a.blur();     // keys back to the view
-    if ((controls._pointers || []).length) letGo();
+    if (e.pointerType !== 'touch' && (controls._pointers || []).length) letGo();     // a second finger is not a stale press
   }, { capture: true });
-  window.addEventListener('pointerup', (e) => { if (!e.buttons && (controls._pointers || []).length) letGo(); });
+  window.addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch' && !e.buttons && (controls._pointers || []).length) letGo(); });
   window.addEventListener('blur', letGo); document.addEventListener('dragend', letGo);
   document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
 }
 // v60: a dropdown gives the keys back to the view after a choice — again a moment later, as macOS can hand focus back to the menu
 function unfocus(el) { el.blur(); setTimeout(() => { if (document.activeElement === el) el.blur(); }, 60); }
 
-// lights: Punjab winter afternoon, sun from the south-west
-scene.add(new THREE.HemisphereLight(0xdfeaf5, 0x8c7b5c, 0.38));
-const sun = new THREE.DirectionalLight(0xfff0d8, 3.4);
-sun.position.set(220 - 330, 420, -290 + 380);
-sun.target.position.set(220, 0, -290);
-sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
-Object.assign(sun.shadow.camera, { left: -430, right: 430, top: 430, bottom: -430, near: 50, far: 1600 });
-sun.shadow.camera.updateProjectionMatrix();
-sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.5;
-scene.add(sun, sun.target);
-
 initTextures(); initMaterials();
-const maxA = renderer.capabilities.getMaxAnisotropy();
-Object.values(M).forEach(m => { if (m && m.map) m.map.anisotropy = maxA; });
+surfaces.apply(level, renderer); ground.apply(level);
+await Promise.all([props.load(), look.load(level)]);                                   // the catalogue models; one that fails falls back to its old block shape
 context.build(scene); storage.build(scene); rice.build(scene); east.build(scene); flour.build(scene); front.build(scene);
 variants.build(scene);
 highway.build(scene);                                                                            // v55: the Ultra lands' highway block designs
@@ -93,6 +80,8 @@ highway.build(scene);                                                           
 back.build(scene);                                                                     // v28: the land behind the mill
 extended.build(scene);                                                                 // v29: Extended Land changes inside the compound
 ultra.build(scene);                                                                    // v43: Ultra Extended Land (Option A, three gates)
+mergeByMaterial(scene);                                                                 // everything outside the areas' own merges; each flagged group stays apart
+props.init(scene, { level, moving: motion.enabled(level) }); motion.init(scene, camera, level, renderer);
 const flowG = flow.build(scene);
 scene.traverse(o => { if (o.userData.cut) CUTS.push(o); if (o.userData.option) OPTS.push(o); if (o.userData.optionOff) OPTS_OFF.push(o); if (o.userData.upper && !o.isCSS2DObject) UPPERS.push(o); if (o.userData.upper2 && !o.isCSS2DObject) UPPERS2.push(o); // v25: front-zone states 0 (original) … 5; userData.fronts lists the states an object shows in (frontOrig / frontVar kept for older code)
   if (o.userData.frontOrig) o.userData.fronts = [0]; if (o.userData.frontVar) o.userData.fronts = [o.userData.frontVar]; if (o.userData.fronts) FRONTS.push(o); if (o.userData.mills) MILLS.push(o);   // v27: mill-front options
@@ -230,13 +219,16 @@ const VIEWS = {
   });
   const [ax, ay] = variants.VARIANT_CENTERS[2];                                               // v27: six copies, centred between the 3rd and 4th
   const mx = ax + Uu[0] * 400, my = ay + Uu[1] * 400;
+  VIEWS.compare = { pos: [mx + Nn[0] * 1700, 1120, -(my + Nn[1] * 1700)], tgt: [mx + Nn[0] * 520, 0, -(my + Nn[1] * 520)] };   // aimed low, so all six stand above the table
   VIEWS.variants = { pos: [mx + Nn[0] * 1700, 1120, -(my + Nn[1] * 1700)], tgt: [mx, 0, -(my - 20)] };
 }
 let tween = null;
+const lent = { cut: null, flow: false };                                                       // set by a view, not by hand: the next view without it goes back (cut: to the level kept here)
 function goTo(name, instant = false) {
   const big = state.back && state.big, ul = state.back && state.ultra;
   const v = (name === 'overview' && state.back) ? VIEWS[ul ? (big ? 'ultraAll' : 'ultraCAll') : big ? 'backAll' : 'extAll'] : (name === 'top' && state.back) ? VIEWS[ul ? (big ? 'ultraTop' : 'ultraCTop') : big ? 'backTop' : 'extTop'] : (name === 'gate' && ul) ? VIEWS.ultraFront : VIEWS[name]; if (!v) return;   // v28/v34: with the land behind shown, Overview + Top take it in; v43: Ultra
   const p1 = new THREE.Vector3(...v.pos), t1 = new THREE.Vector3(...v.tgt);
+  if (name === 'overview' || name === 'top') p1.sub(t1).multiplyScalar(THREE.MathUtils.clamp(1.2 / camera.aspect, 1, 2.3)).add(t1);   // a phone held upright: further back, so the land fits the width
   state.view = name; syncMenu();
   if (v.front !== undefined && v.front !== state.front) { state.front = v.front; applyFront(); }
   if (v.mill !== undefined && v.mill !== state.mill) { state.mill = v.mill; applyMill(); }
@@ -244,8 +236,8 @@ function goTo(name, instant = false) {
     setLand(v.land ? landFor(v) : state.big ? 'super' : 'extended'); }                         // v53: a view of the land behind leaves Ultra for its own land
   if (v.back === false && state.back) setLand('current');
   if (v.dry !== undefined && v.dry !== state.dryExt) { state.dryExt = v.dry; applyDry(); }          // v61: views of what only stands with / without the option
-  if (v.cut !== undefined) { const lv = v.cut === true ? Math.max(1, state.cut) : v.cut; if (lv !== state.cut) { state.cut = lv; applyCut(); } }
-  if (v.flow && !state.flow) { state.flow = true; flowG.visible = true; document.getElementById('flowLegend').hidden = false; document.querySelectorAll('[data-toggle=flow]').forEach(b => b.classList.add('on')); }   // v38: flow views switch the overlay on
+  const lv = v.cut === undefined ? (lent.cut ?? state.cut) : v.cut === true ? Math.max(1, state.cut) : v.cut; if (lv !== state.cut) { lent.cut = v.cut === undefined ? null : lent.cut ?? state.cut; state.cut = lv; applyCut(); }
+  if (v.flow ? !state.flow : lent.flow) { state.flow = lent.flow = !!v.flow; applyFlow(); }     // v38: flow views switch the overlay on
   if (instant) { tween = null; camera.position.copy(p1); controls.target.copy(t1); controls.update(); return; }
   tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1, t1, k: 0 };
 }
@@ -255,7 +247,9 @@ function goTo(name, instant = false) {
 const state = { hw: 0, labels: true, flow: false, free: true, status: false, cut: 0, options: true, front: 0, mill: 0, back: false, big: false, ultra: false, dryExt: 0, view: 'overview' };   // v40: big = Super Extended Land (when back)   // v29: Current Land by default
 const _lp = new THREE.Vector3(), _tg = new THREE.Vector3();
 let _fc = 0;
-function applyLabels() {
+// after anything is shown or hidden: labels, and the props and shadows with the next frame
+function applyLabels() { updateLabels(); props.dirty = true; }
+function updateLabels() {
   const far = camera.position.distanceTo(controls.target) > 720 || camera.position.y < 70, low = camera.position.y < 30;
   LABELS.forEach(l => {
     const isFree = FREE.includes(l);
@@ -265,6 +259,7 @@ function applyLabels() {
     const nearEye = !low || l.getWorldPosition(_lp).distanceTo(camera.position) < 240;                // v28: at eye level only nearby labels
     l.visible = shown && state.labels && !(l.userData.tier === 2 && far) && (!isFree || state.free) && cutOk && nearEye;
   });
+  labels.declutter(LABELS, camera, selBox && selBox.object);
 }
 function applyCut() {
   // v30: an object can carry several flags (an upper-floor curtain wall is cut + upper); it shows only if every flag allows it
@@ -304,7 +299,7 @@ function applyDrySel() {
   const ul = state.back && state.ultra, big = state.back && state.big, sel = document.getElementById('drySel'); if (!sel) return;
   ['ultraGrp', 'ultraMenu'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = ul ? '' : 'none'; });
   const what = big ? 'solar farm' : 'smart farm';
-  sel.innerHTML = `<option value="0">Behind the hub · ${what} behind it</option><option value="1">To the back wall · ${what} on the free land</option>`;
+  sel.innerHTML = `<option value="0">Behind the hub</option><option value="1">To the back wall (${what} moves)</option>`;
   sel.value = String(state.dryExt); sel.classList.toggle('on', !!state.dryExt);
 }
 function applyDry() {
@@ -346,9 +341,7 @@ function applyBack() {
   buildMenu();                                                                                   // v34: the view lists follow the land
   applyMillButton();
   // the sun's shadow box grows to take in the land behind, and shrinks back (sharper shadows) when it is hidden
-  const c = sun.shadow.camera, e = ul ? (big ? 690 : 610) : big ? 650 : state.back ? 560 : 430, ty = ul ? (big ? 20 : 120) : big ? -10 : state.back ? 90 : 290;
-  sun.target.position.set(220, 0, -ty); sun.position.set(220 - 330, 420, -ty + 380);
-  Object.assign(c, { left: -e, right: e, top: e, bottom: -e }); c.updateProjectionMatrix();
+  look.shadowBox(ul ? (big ? 690 : 610) : big ? 650 : state.back ? 560 : 430, ul ? (big ? 20 : 120) : big ? -10 : state.back ? 90 : 290);
   if (selBox && !visibleUp(selBox.object)) { scene.remove(selBox); selBox = null; info.hidden = true; }
   applyLabels();
 }
@@ -392,26 +385,32 @@ document.getElementById('frontSel').addEventListener('change', (e) => {
   // if the front zone is out of view, fly there so the swap is seen
   const t = controls.target; if (Math.hypot(t.x - 98, -t.z - 480) > 260 || camera.position.distanceTo(t) > 900) goTo('front');
 });
+function applyFlow() { flowG.visible = state.flow; document.getElementById('flowLegend').hidden = !state.flow; document.querySelectorAll('[data-toggle=flow]').forEach(b => b.classList.toggle('on', state.flow)); }
 function applyFree() { FREE.forEach(o => { if (!o.isCSS2DObject) o.visible = state.free; }); applyLabels(); }
+const PLANT = new Set(['shed', 'house', 'shop', 'mosque', 'gate', 'silo', 'elevator', 'boiler', 'soaktank', 'weighbridge']);
 function applyStatus() {
   PICK.forEach(gr => {
     const st = gr.userData.info.status; const sm = M.status[st];
     gr.traverse(o => {
-      if (!o.isMesh || o.material === M.ghost || o.material === M.hatch) return;
+      if (!o.isMesh || o.material === M.ghost || o.material === M.hatch || o.material === M.decal) return;
       if (state.status && sm) { o.userData.orig ??= o.material; o.material = sm; }
       else if (o.userData.orig) o.material = o.userData.orig;
     });
   });
-  document.getElementById('statusLegend').hidden = !state.status;
+  props.entries.forEach(e => {                                                               // the catalogue's buildings and plant share their materials: they are tinted
+    if (!PLANT.has(e.model)) return; let o = e.p; while (o && !(o.userData.info && M.status[o.userData.info.status])) o = o.parent;
+    e.status = state.status && o ? M.status[o.userData.info.status].color : null;
+  });
+  props.dirty = true; document.getElementById('statusLegend').hidden = !state.status;
 }
 document.querySelectorAll('[data-toggle]').forEach(b => {
   b.classList.toggle('on', !!state[b.dataset.toggle]);
   b.addEventListener('click', () => {
     const k = b.dataset.toggle;
     if (k === 'cut') { state.cut = (state.cut + 1) % 4; applyCut(); return; }
-    state[k] = !state[k]; b.classList.toggle('on', state[k]);
+    state[k] = !state[k]; b.classList.toggle('on', state[k]); if (k in lent) lent[k] = false;
     if (k === 'labels') applyLabels();
-    if (k === 'flow') { flowG.visible = state.flow; document.getElementById('flowLegend').hidden = !state.flow; }
+    if (k === 'flow') applyFlow();
     if (k === 'free') applyFree();
     if (k === 'status') applyStatus();
     if (k === 'cut') applyCut();
@@ -419,7 +418,7 @@ document.querySelectorAll('[data-toggle]').forEach(b => {
     if (k === 'back') applyBack();
   });
 });
-document.querySelectorAll('[data-cut]').forEach(b => b.addEventListener('click', () => { state.cut = +b.dataset.cut; applyCut(); }));
+document.querySelectorAll('[data-cut]').forEach(b => b.addEventListener('click', () => { state.cut = +b.dataset.cut; lent.cut = null; applyCut(); }));
 document.querySelectorAll('.quick [data-view]').forEach(b => b.addEventListener('click', () => goTo(b.dataset.view)));
 // v29: Current Land / Extended Land switch (top of the menu); stays on the same view, the Overview reframes
 document.querySelectorAll('[data-land]').forEach(b => b.addEventListener('click', () => {
@@ -477,14 +476,14 @@ css.domElement.addEventListener('pointerup', e => {
   const r = renderer.domElement.getBoundingClientRect();
   ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ptr, camera);
-  const hits = ray.intersectObjects(PICK, true);
+  const hits = ray.intersectObjects([...PICK, props.group], true);
   let hit = null;
   const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };   // raycaster also hits hidden meshes (options, cut-away)
-  for (const h of hits) { if (!shown(h.object)) continue; let o = h.object; while (o && !o.userData.info) o = o.parent; if (o) { hit = o; break; } }
+  for (const h of hits) { let o = props.marker(h); if (!shown(o)) continue; while (o && !o.userData.info) o = o.parent; if (o) { hit = o; break; } }
   if (selBox) { scene.remove(selBox); selBox = null; }
   if (!hit) { info.hidden = true; return; }
   info.classList.remove('xwide');
-  selBox = new THREE.BoxHelper(hit, 0xffc400); scene.add(selBox);
+  selBox = new THREE.BoxHelper(hit, look.SELECT); scene.add(selBox);
   const d = hit.userData.info;
   info.innerHTML = cardHTML(d);
   info.classList.toggle('wide', !!(d.finance || d.storage));
@@ -555,7 +554,7 @@ function showCompare() {
   info.classList.add('wide', 'xwide'); info.hidden = false;
   info.querySelector('.x').onclick = () => { info.hidden = true; info.classList.remove('xwide'); };
 }
-document.getElementById('compareBtn').addEventListener('click', () => { goTo('variants'); showCompare(); });
+document.getElementById('compareBtn').addEventListener('click', () => { goTo('compare'); state.view = 'variants'; syncMenu(); showCompare(); });
 
 
 // ---------- v34: menu — views grouped by area in dropdowns, filtered by the land switch ----------
@@ -617,10 +616,28 @@ function syncMenu() {
   const vs = document.getElementById('varSel');
   if (vs) { const has = VARS.some(([v]) => v === state.view); vs.value = has ? state.view : ''; vs.classList.toggle('on', has); vs.classList.toggle('idle', !has); }
 }
+{ // two lines of the note; a click shows the rest
+  const ln = document.getElementById('landNote'); ln.addEventListener('click', () => ln.setAttribute('aria-expanded', ln.classList.toggle('open')));
+}
 {
   const vs = document.getElementById('varSel');
   vs.innerHTML = '<option value="" disabled>Choose…</option>' + VARS.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
   vs.addEventListener('change', () => { unfocus(vs); if (vs.value) goTo(vs.value); });
+}
+
+{ // quality menu: the page starts again with the choice, as the drawing canvas is made once
+  const qs = document.getElementById('qualSel'); qs.value = level;
+  qs.addEventListener('change', () => {
+    unfocus(qs); try { localStorage.setItem('gx3d.quality', qs.value); } catch (err) { /* storage unavailable: ?q= below still works */ }
+    const u = new URL(location.href); u.searchParams.set('q', qs.value); location.replace(u);
+  });
+}
+
+{ // movement on or off, a switch like the cut-away's
+  const m = document.createElement('div'), can = motion.canMove(), name = (on) => on ? 'On' : 'Off'; m.className = 'seg'; m.id = 'motionSeg'; m.setAttribute('role', 'group'); m.setAttribute('aria-label', 'Motion');
+  m.title = can ? 'Traffic, smoke, people and wind' : 'Low quality stands still: choose Medium or High for movement'; m.innerHTML = '<span>Motion</span>' + [0, 1].map(v => `<button data-motion="${v}"${can ? '' : ' disabled'}>${name(v)}</button>`).join('');
+  const show = () => m.querySelectorAll('button').forEach(b => { const on = +b.dataset.motion === +motion.isOn(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  m.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { motion.set(b.dataset.motion === '1'); show(); } }); show(); document.getElementById('cutSeg').after(m);
 }
 
 // ---------- keyboard (v21; v49 relative to the camera; v52 W/S level): W/S forward/back the way the camera faces (level, no
@@ -631,6 +648,7 @@ window.addEventListener('keydown', e => {
   if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 'shift') { keys.add('shift'); return; }
+  if (k === 'escape') { if (!info.hidden) info.querySelector('.x')?.click(); return; }
   if (k === 'h' && !e.repeat) { setHud(document.getElementById('hud').hidden); return; }
   if (k.length === 1 && 'wasdqerf'.includes(k)) { keys.add(k); tween = null; e.preventDefault(); }
 });
@@ -641,7 +659,10 @@ function setHud(show) {
 }
 document.getElementById('hudHide').addEventListener('click', () => setHud(false));
 document.getElementById('hudShow').addEventListener('click', () => setHud(true));
-try { if (localStorage.getItem('gx3d.hud') === '0') setHud(false); } catch (err) { /* storage unavailable */ }
+{
+  let saved = null; try { saved = localStorage.getItem('gx3d.hud'); } catch (err) { /* storage unavailable */ }
+  if (saved ? saved === '0' : matchMedia('(max-width: 700px)').matches) setHud(false);           // a phone starts with the picture, not with the menu over it
+}
 window.addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); if (e.key === 'Shift') keys.delete('shift'); });
 window.addEventListener('blur', () => keys.clear());
 document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear(); });   // v60: no key left held after switching away
@@ -680,13 +701,18 @@ const needle = document.getElementById('needle');
 function resize() {
   const w = wrap.clientWidth, h = wrap.clientHeight;
   camera.aspect = w / h; camera.updateProjectionMatrix();
-  renderer.setSize(w, h); css.setSize(w, h);
+  look.resize(w, h); css.setSize(w, h);
 }
 window.addEventListener('resize', resize);
+let stopped = 0; const gone = Object.assign(document.createElement('div'), { id: 'loading', textContent: 'The 3D view stopped. Load the page again.' }); gone.setAttribute('role', 'alert');
+renderer.domElement.addEventListener('webglcontextlost', () => { stopped = setTimeout(() => document.body.append(gone), 3000); });
+renderer.domElement.addEventListener('webglcontextrestored', () => { clearTimeout(stopped); gone.remove(); look.relight(); props.dirty = true; });   // the browser took the graphics card away and gave it back (phones): what was drawn once must be drawn again
 const clock = new THREE.Clock();
-let lastFar = null, lastLow = null;
+let lastFar = null, lastLow = null, owed = 0;                                           // owed: seconds since the last drawn frame
+const _pc = new THREE.Vector3(), _pt = new THREE.Vector3();
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.05), flying = !!tween; owed += dt;
   if (tween) {
     tween.k = Math.min(1, tween.k + dt / 1.3);
     const e = tween.k < .5 ? 4 * tween.k ** 3 : 1 - (-2 * tween.k + 2) ** 3 / 2;
@@ -695,16 +721,17 @@ function frame() {
   }
   keyMove(dt);
   controls.update();
-  { const d = camera.position.distanceTo(controls.target); scene.fog.near = Math.max(1400, d + 900); scene.fog.far = Math.max(4200, d * 2.2 + 2600); }   // v34: no haze when zoomed far out
   if (state.flow) flow.tick(dt);
+  const low = camera.position.y < 30, moved = _pc.distanceToSquared(camera.position) + _pt.distanceToSquared(controls.target) > 1e-5; if (moved) { _pc.copy(camera.position); _pt.copy(controls.target); }
+  if (!motion.due(moved || flying || props.dirty || props.busy || !window.__ready, state.flow)) return;   // at rest the page draws 30 times a second for the movement alone, 4 without it
   const far = camera.position.distanceTo(controls.target) > 720 || camera.position.y < 70;
-  const low = camera.position.y < 30;
-  if (far !== lastFar || low !== lastLow) { lastFar = far; lastLow = low; applyLabels(); }
-  else if ((state.cut > 0 || low) && (++_fc % 15 === 0)) applyLabels();   // keep cut-away room labels to the area in view
+  if (far !== lastFar || low !== lastLow) { lastFar = far; lastLow = low; updateLabels(); }
+  else if (labels.due(moved) || ((state.cut > 0 || low) && (++_fc % 15 === 0))) updateLabels();   // keep cut-away room labels to the area in view
   const az = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
   needle.style.transform = `rotate(${(az * 180 / Math.PI).toFixed(1)}deg)`;
-  renderer.render(scene, camera); css.render(scene, camera);
-  requestAnimationFrame(frame);
+  motion.tick(owed); owed = 0; ground.tick(camera);
+  const redraw = props.update(camera, state.cut); motion.follow(redraw); look.render(redraw); css.render(scene, camera);
+  if (!window.__ready && !props.busy) window.__ready = true;                              // the finished picture is on screen
 }
 goTo('overview', true);
 applyOptions();
@@ -713,7 +740,6 @@ applyHw();      // v54: only the chosen highway block option
 applyMill();   // v27 fix: show only the selected stores + flats option at load
 applyBack();
 applyFree();
-frame();
-window.__ready = true;
 window.__view = goTo; window.__card = cardHTML;
-window.__scene = scene; window.__camera = camera; window.__controls = controls; window.__cam = (p, t) => { camera.position.set(...p); controls.target.set(...t); controls.update(); }; window.__renderer = renderer;
+window.__scene = scene; window.__camera = camera; window.__controls = controls; window.__cam = (p, t) => { camera.position.set(...p); controls.target.set(...t); controls.update(); }; window.__renderer = renderer; window.__props = props; window.__look = look; window.__level = level; window.__motion = motion;
+frame();

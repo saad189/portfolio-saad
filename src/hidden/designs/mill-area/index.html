@@ -9,9 +9,21 @@
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "postprocessing": "https://cdn.jsdelivr.net/npm/postprocessing@6.39.6/build/index.js",
+  "n8ao": "https://cdn.jsdelivr.net/npm/n8ao@2.1.2/dist/N8AO.js"
 } }
 </script>
+<link rel="modulepreload" href="../mill-models/models/list.js">
+<link rel="modulepreload" href="../mill-models/models/kit.js">
+<link rel="modulepreload" href="../mill-models/models/_figure.js">
+<link rel="modulepreload" href="../mill-models/models/_quadruped.js">
+<link rel="modulepreload" href="../mill-models/models/_wheels.js">
+<link rel="modulepreload" href="../mill-models/models/_foliage.js">
+<link rel="modulepreload" href="../mill-models/models/_steel.js">
+<link rel="modulepreload" href="../mill-models/models/_building.js">
+<link rel="modulepreload" href="../mill-models/models/_surfaces.js">
 <style>
   :root { --ink:#1d2329; --mut:#5b6670; --card:rgba(255,255,255,.92); --line:rgba(20,30,40,.12); --acc:#c2410c; }
   * { box-sizing:border-box; }
@@ -20,11 +32,12 @@
   #view canvas { display:block; }
   .css2d { position:absolute; inset:0; }
   .panel { position:absolute; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 24px rgba(20,30,40,.12); backdrop-filter:blur(6px); }
-  #hud { top:14px; left:14px; padding:12px 14px; width:288px; z-index:5; max-height:calc(100vh - 28px); overflow:auto; }
+  #hud { top:14px; left:14px; padding:12px 14px; width:288px; z-index:5; max-height:calc(100vh - 66px); overflow:auto; }
   #hud h1 { font-size:15px; margin:0; letter-spacing:.2px; padding-right:30px; }
   #hud[hidden], #hudShow[hidden] { display:none; }
   #hudHide { position:absolute; top:9px; right:9px; padding:2px 8px; font-size:15px; line-height:1.2; color:var(--mut); }
   #hudShow { position:absolute; top:14px; left:14px; z-index:5; padding:7px 12px; font-size:12.5px; font-weight:600; }
+  #hud .sub a { color:inherit; }
   #hud .sub { color:var(--mut); font-size:12px; margin:2px 0 10px; }
   .grp { font-size:10.5px; text-transform:uppercase; letter-spacing:.7px; color:var(--mut); margin:8px 0 5px; }
   .btns { display:flex; flex-wrap:wrap; gap:5px; }
@@ -39,6 +52,8 @@
   .landArrow:hover:not(:disabled) { color:var(--acc); background:#e9ecef; }
   .landArrow:disabled { color:#c9ced3; background:#fff; opacity:1; }
   .landNote { font-size:11.5px; color:var(--mut); margin:6px 1px 2px; line-height:1.35; }
+  button.landNote { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; text-align:left; border:0; background:none; padding:0; border-radius:3px; }
+  button.landNote.open { display:block; }
   .btns.quick button { flex:1 1 auto; white-space:nowrap; padding:5px 8px; }
   .vmenu { display:flex; flex-direction:column; gap:5px; margin-top:6px; }
   .vrow { display:flex; align-items:center; gap:7px; }
@@ -96,12 +111,13 @@
   #needle:after { content:""; position:absolute; left:50%; bottom:2px; transform:translateX(-50%); border:7px solid transparent; border-top:17px solid #9aa6b0; border-bottom:0; }
   #needle span { position:absolute; top:-15px; left:50%; transform:translateX(-50%); font-weight:700; font-size:11px; color:var(--acc); }
   .lbl { pointer-events:none; background:rgba(255,255,255,.9); color:var(--ink); border:1px solid rgba(20,30,40,.15); padding:2px 7px; border-radius:6px; font-size:11.5px; white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.12); }
+  @media (prefers-reduced-motion: no-preference) { .lbl { animation:lblIn .18s ease-out; } @keyframes lblIn { from { opacity:0; } } }
   .lbl.major { font-weight:650; font-size:12.5px; padding:3px 9px; }
   .lbl.road { background:rgba(40,44,50,.78); color:#fff; border-color:transparent; font-size:11px; }
   .lbl.free { background:rgba(213,241,225,.92); color:#17643b; border-color:rgba(23,100,59,.3); }
   .lbl.cut { background:rgba(255,248,230,.95); color:#7a4a00; border-color:rgba(122,74,0,.3); font-size:11px; }
   .lbl.variant { background:#1d2329; color:#fff; font-weight:700; font-size:13px; padding:4px 10px; border-color:transparent; }
-  #info.wide { width:420px; } #info.wide .facts { grid-template-columns:1fr 1fr; } #info.xwide { width:min(940px, calc(100vw - 320px)); }
+  #info.wide { width:420px; } #info.wide .facts { grid-template-columns:1fr 1fr; } #info.xwide { width:min(1120px, calc(100vw - 330px)); top:auto; bottom:14px; max-height:46vh; }
   table.fin { width:100%; border-collapse:collapse; margin-top:4px; font-size:12px; }
   table.fin td, table.fin th { border-top:1px solid var(--line); padding:5px 4px; vertical-align:top; text-align:left; }
   table.fin td:first-child { color:var(--mut); width:42%; } table.fin tr.sub td { font-size:11.5px; color:#6b757e; padding-top:2px; padding-bottom:2px; border-top:none; } table.fin tr.sub td:first-child { padding-left:14px; }
@@ -110,7 +126,8 @@
   .fnote { font-size:11.5px; color:var(--mut); } #info button.cmp { margin-top:6px; }
   .lbl.review { background:rgba(231,225,246,.94); color:#4b3b8f; border-color:rgba(75,59,143,.3); }
   #loading { position:fixed; inset:0; display:grid; place-items:center; color:var(--mut); font-size:14px; z-index:10; pointer-events:none; }
-  @media (max-width: 700px) { #hud { width:calc(100% - 28px); } #info { top:auto; bottom:90px; left:14px; right:14px; width:auto; } .legend { display:none; } #hint { display:none; } }
+  @media (max-width: 700px) { #hud { width:calc(100% - 28px); } #info, #info.wide, #info.xwide { top:auto; bottom:90px; left:14px; right:14px; width:auto; max-height:calc(100dvh - 104px); overflow:auto; } #info .cmpt { min-width:760px; } .legend { display:none; } #hint { display:none; } }
+  @media (pointer: coarse) { #hint { display:none; } }
   /* v60: the 3D view is never selected or dragged by the browser (a stray selection turned mouse drags into the red “no entry” drag) */
   #view { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; } #view * { -webkit-user-drag:none; }
 </style>
@@ -123,7 +140,7 @@
 <div id="hud" class="panel">
   <button id="hudHide" title="Hide the sidebar (H)" aria-label="Hide the sidebar">«</button>
   <h1>Mill Compound — 3D</h1>
-  <div class="sub">v62 · 1 unit = 1 ft · click a building for its card</div>
+  <div class="sub">v63 · 1 unit = 1 ft · click a building for its card<br><a href="/hidden/designs/mill/">Mill tracker</a> · <a href="/hidden/designs/mill-models/">Models</a></div>
   <div class="landRow">
     <button class="landArrow l" id="landL" disabled aria-label="Scroll the lands left" title="More lands">‹</button>
     <div class="btns land" id="landBtns">
@@ -135,7 +152,7 @@
     </div>
     <button class="landArrow r" id="landR" aria-label="Scroll the lands right" title="More lands">›</button>
   </div>
-  <div class="landNote" id="landNote"></div>
+  <button class="landNote" id="landNote" aria-expanded="false" title="Show all of it"></button>
 
   <div class="grp">Go to</div>
   <div class="btns quick">
@@ -167,6 +184,7 @@
   <div class="seg" id="cutSeg" title="Cut-away: lift roofs and upper floors to look inside">
     <span>Cut-away</span><button data-cut="0" class="on" title="Whole buildings">Off</button><button data-cut="1" title="Roofs off: the top floor">Top</button><button data-cut="2" title="The middle floor of 3-storey buildings">Middle</button><button data-cut="3" title="Ground floors">Ground</button>
   </div>
+  <div class="vmenu"><label class="vrow"><span>Quality</span><select id="qualSel" title="How finely the page is drawn. The page starts again with the new choice"><option value="high">High (strong graphics card)</option><option value="medium">Medium</option><option value="low">Low (fastest)</option></select></label></div>
 </div>
 
 <div id="info" class="panel" hidden></div>
@@ -185,8 +203,8 @@
 <div id="compass" class="panel"><div id="needle"><span>N</span></div></div>
 
 <script type="module">
-  import './js/main.js';
-  document.getElementById('loading').remove();
+  const say = document.getElementById('loading');
+  import('./js/main.js').then(() => say.remove(), (err) => { console.error(err); ['hud', 'hint'].forEach(i => { document.getElementById(i).hidden = true; }); say.textContent = 'The compound could not be loaded. Check the connection and load the page again.'; });
 </script>
 </body>
 </html>

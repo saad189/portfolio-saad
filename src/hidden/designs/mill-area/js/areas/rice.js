@@ -2,8 +2,9 @@
 // Saila plant lives in saila.js. Buildings here have cut-away walls/roofs (toggle "Cut-away") to show what's inside.
 import * as THREE from 'three';
 import { SITE } from '../site.js';
-import { M, P, box, boxR, slab, slabR, trees, cyl, gableShed, shutter, block, freeZone, label, tag, truck, tractor, car, segBox, strut, hopper, person, waterTank, acUnit, mergeByMaterial, railRect } from '../lib.js';
+import { M, P, box, boxR, slab, slabR, trees, cyl, gableShed, shutter, block, freeZone, label, tag, truck, tractor, car, segBox, strut, hopper, person, mergeByMaterial, place, decal } from '../lib.js';
 import * as saila from './saila.js';
+import { pallets } from './storage.js';
 import * as offices from './offices.js';
 
 const cutLabel = (parent, text, x, y, h) => { const l = label(parent, text, x, y, h, 'cut', 1); l.userData.cutOnly = true; return l; };
@@ -42,6 +43,7 @@ export function build(scene) {
   shutter(b, 33, 25, 'E', 10, 12, false, true);
   tag(b, R.boiler, { name: 'Boiler house', status: 'new', notes: 'Husk-fired fire-tube boiler (≈8 ft shell on saddles) with a screw feeder from the husk store next door, ID fan, multicyclone dust collector and a ≈95 ft chimney. Steam runs north to the saila plant on a pipe rack at 14 ft.', round: 2 });
   label(b, 'Boiler', 16, 32, 30, '', 1);
+  place(b, 'worker', 21, 45, 0.2, { variant: 'shovelling', heading: Math.PI / 2, seed: 1, near: true }); decal(b, 17.5, 46, 12, 9, 'dust', 0, 0.2);   // fireman at the furnace
   cutLabel(b, 'Boiler shell', 15, 31, 14); cutLabel(b, 'Multicyclone', 38.75, 34.5, 22);
   mergeByMaterial(b);
 
@@ -76,9 +78,11 @@ export function millHall(parent, dx = 0, info = null) {
   // packing line at the opening, then bag stacks on pallets (50 kg bags) with aisles to the four docks
   box(h, 130, 40, 135, 44, 7, M.machine, 0.2); hopper(h, 132.5, 42, 7.2, 5, 4, 1, 1, 3, M.machineBlue);
   box(h, 135, 41, 141, 43, 2.6, M.machineBlue, 0.2); box(h, 137, 39, 139, 40.5, 4.5, M.machine, 0.2);
-  const stack = (x1, y1, x2, y2, hgt) => { box(h, x1, y1, x2, y2, 0.5, M.pallet, 0.2); box(h, x1 + .2, y1 + .2, x2 - .2, y2 - .2, hgt, M.bags, 0.7); };
-  [[144, 152], [155, 163], [166, 174]].forEach(([x1, x2], i) => [[18.5, 24], [36, 44], [56, 64], [76, 84], [96, 107]].forEach(([y1, y2], j) => stack(x1, y1, x2, y2, [10.8, 9, 7.2, 10.8, 5.4, 9][(i + j) % 6])));
-  person(h, 136, 46); person(h, 160, 50);
+  [[144, 152], [155, 163], [166, 174]].forEach(([x1, x2], i) => [[18.5, 24], [36, 44], [56, 64], [76, 84], [96, 107]].forEach(([y1, y2], j) => pallets(h, x1, y1, x2, y2, [10.8, 9, 7.2, 10.8, 5.4, 9][(i + j) % 6])));
+  // the packer's men: one at the machine, one with a bag for the pallet; another takes a bag to a dock
+  place(h, 'man', 137.6, 45.4, 0.2, { variant: 'standing', heading: Math.PI, seed: 2, near: true }); place(h, 'worker', 144.5, 47.4, 0.2, { variant: 'carrying', heading: Math.PI / 4, seed: 1, near: true });
+  place(h, 'sacks', 140.6, 51, 0.2, { variant: 'pallet stack', seed: 1, near: true }); place(h, 'sacks', 140, 42, 2.8, { variant: 'single', heading: 0, seed: 2, near: true, scale: 0.8 });
+  place(h, 'worker', 170, 50, 0.2, { variant: 'carrying', heading: -Math.PI / 2, seed: 2, near: true });
   // paddy from the saila tempering bins: enclosed belt gallery ≈28 ft up across the yard, one trestle
   strut(h, [46.5 - dx, 157, 27.7], [59.5, 106, 27.2], 3, M.steelGreen);
   if (!dx) {
@@ -109,7 +113,15 @@ function riceLanes(g, R) {
   [[170, 8, Math.PI / 2], [128, 8, Math.PI / 2], [86, 8, Math.PI / 2], [50.6, 34, 0], [50.6, 84, 0], [132, 118, -Math.PI / 2], [176, 118, -Math.PI / 2], [186.8, 100, Math.PI], [186.8, 24, Math.PI]]
     .forEach(([x, y, r]) => { const a = new THREE.Mesh(ag, M.whitePaint); a.position.copy(P(x, y, 0.36)); a.rotation.y = r; ln.add(a); });
   truck(ln, 110, 8, Math.PI / 2, true); truck(ln, 50.6, 62, 0, false); truck(ln, 152, 118, -Math.PI / 2, true); truck(ln, 186.8, 62, Math.PI, true);
-  tractor(ln, 70, 142, Math.PI / 2, true, 0); person(ln, 48, 120, 0.2, M.kurta2);
+  tractor(ln, 70, 142, Math.PI / 2, true, 0, { z: 0.2 });
+  // the trolley waits its turn: its driver talks to the yard man; a mill hand walks along the plant; bags go from a dock onto the truck under the checker's eye
+  place(ln, 'man', 66.5, 149, 0.2, { variant: 'talking', heading: -Math.PI / 2, seed: 1 }); place(ln, 'man', 69.8, 149.4, 0.2, { variant: 'standing', heading: Math.PI / 2, seed: 3 });
+  place(ln, 'man', 47.5, 120, 0.2, { variant: 'walking', heading: 0, seed: 2, walk: { a: [47.5, 114], b: [47.5, 162], speed: 4 } });
+  place(ln, 'worker', 180.6, 69, 0.3, { variant: 'carrying', heading: -Math.PI / 2, seed: 1 }); place(ln, 'man', 180.4, 60, 0.3, { variant: 'standing', heading: -0.6, seed: 2 });
+  place(ln, 'worker', 180.4, 51, 0.3, { variant: 'carrying', heading: -Math.PI / 2, seed: 2 });
+  // tyre marks in the lanes and at the dock turn, dust at the docks, spilt paddy under the trolley, oil in the parking bays
+  [[50.6, 30, 0], [50.6, 92, 0], [186.8, 30, 0], [186.8, 92, 0], [90, 8, 1.57], [150, 8, 1.57], [140, 118, 1.57]].forEach(([x, y, r]) => decal(ln, x, y, 8, 26, 'tracks', r, x > 180 ? 0.3 : 0.2));
+  [30, 50, 70, 90].forEach(y => decal(ln, 181.5, y, 7, 13, 'dust', 0, 0.3)); decal(ln, 77, 142, 14, 12, 'paddy', 0.2, 0.2); [146, 164].forEach(y => decal(ln, 178, y, 4, 5, 'oil', y, 0.27));
   tag(ln, null, { name: 'Truck circulation (one-way loop)', status: 'infra', size: 'Back lane ≈15 ft · west lane ≈15 ft · office strip 16 ft · east apron ≈17.5 ft', notes: 'v23: with the rice mill hall against the south wall, trucks go round it one way. From the weighbridge at the end of the main road: west along the back lane behind the hall, north up the west lane (between the boiler and the hall), into the open yard, then east along the strip in front of the rice office back to the main road. Dispatch trucks turn off that strip into the east apron, load at the four docks and carry on south into the back lane. Each lane takes one truck at a time; the open yard is where trucks and tractor-trolleys wait or turn. The old two-way lanes (west lane, east–west lane, link to the drying loop) are gone: the yard now opens straight onto the drying loop’s south side.', round: 23 });
   label(ln, 'Back lane · one-way ≈15 ft', 140, 8, 3, 'road', 2); label(ln, 'West lane · one-way', 50.6, 50, 3, 'road', 2);
   label(ln, 'One-way to the main road', 160, 118, 3, 'road', 2); label(ln, 'Dock apron', 186.8, 82, 3, 'road', 2);
@@ -156,7 +168,7 @@ function millMachinery(h) {
   const pile = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.husk);
   pile.scale.set(7.5, 6.5, 9.5); pile.position.copy(P(67.5, 39, Z)); pile.castShadow = true; pile.receiveShadow = true; m.add(pile);
   box(m, 59, 17, 72, 26, 10, M.plaster, Z); box(m, 58.8, 16.8, 72.2, 26.2, 0.6, M.slab, Z + 10);
-  person(m, 96, 90, Z); person(m, 100, 66, Z);
+  person(m, 96.2, 92, Z, M.kurta, false, { variant: 'standing', heading: 0, seed: 1, near: true }); person(m, 93, 63.4, Z, M.kurta2, false, { heading: Math.PI, near: true });   // at the huskers, at the colour sorters
   [['Intake elevator', 62, 104, 30], ['Destoner', 70, 102, 10], ['Huskers', 91, 102, 10], ['Husk aspirator', 104.5, 101, 10], ['Paddy separator', 117.5, 99, 10], ['Whiteners', 110, 79, 12], ['Polishers', 86, 79, 10], ['Grader', 69, 79, 10], ['Colour sorters', 88, 58, 10], ['Product bins', 115, 47, 16], ['Husk bay', 67.5, 39, 14], ['MCC room', 65.5, 21.5, 12]]
     .forEach(([t, x, y, z]) => cutLabel(h, t, x, y, z));
 }

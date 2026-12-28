@@ -10,6 +10,8 @@ export const PICK = [];        // tagged groups (clickable)
 export const FREE = [];        // kept-free overlays
 export const T = {};           // textures
 export const M = {};           // materials
+export const PLACED = [];      // markers left by place(); js/props.js draws them
+export const MISSING = new Set();   // catalogue models that failed to load: the builders fall back to the old block shapes
 
 export function rng(seed = 7) {
   let s = seed >>> 0 || 1;
@@ -47,22 +49,56 @@ function cladding(base, rib, tileW = 3) {
     }
   });
 }
-function facade({ wall, glass, frame, trim, tileW, tileH, winW, winH, sill, band, seed = 5 }) {
-  const pw = 128, ph = Math.round(128 * tileH / tileW);
-  return canvasTex(pw, ph, tileW, tileH, (g, w, h, r) => {
-    const sx = w / tileW, sy = h / tileH;
-    g.fillStyle = wall; g.fillRect(0, 0, w, h);
-    speckle(g, w, h, r, 300, 0.05);
-    if (trim) { g.fillStyle = trim; g.fillRect(0, h - 0.9 * sy, w, 0.9 * sy); } // floor-line band (bottom of tile)
-    const x0 = (tileW - winW) / 2 * sx, y0 = h - (sill + winH) * sy;
-    g.fillStyle = frame; g.fillRect(x0 - 3, y0 - 3, winW * sx + 6, winH * sy + 6);
-    const grd = g.createLinearGradient(0, y0, 0, y0 + winH * sy);
-    grd.addColorStop(0, glass[0]); grd.addColorStop(1, glass[1]);
-    g.fillStyle = grd; g.fillRect(x0, y0, winW * sx, winH * sy);
-    g.fillStyle = frame; g.fillRect(x0 + winW * sx / 2 - 1.5, y0, 3, winH * sy);
-    if (band) { g.fillStyle = band; g.fillRect(0, y0 - 6, w, 3); }
-  }, seed);
+// Normal, roughness and metal maps (row 0 at the bottom) from rectangles [x, y, w, h, height, roughness, metal] in feet; later ones lie on top
+function relief(tileW, tileH, rects, S = 24) {
+  const w = Math.round(tileW * S), h = Math.round(tileH * S), H = new Float32Array(w * h), nm = new Uint8Array(w * h * 4), rm = new Uint8Array(w * h * 4).fill(255);
+  for (const [x, y, rw, rh, z, ro = 0.9, me = 0] of [[0, 0, tileW, tileH, 0], ...rects]) {
+    const x1 = Math.min(w, Math.round((x + rw) * S)), y1 = Math.min(h, Math.round((y + rh) * S));
+    for (let j = Math.max(0, Math.round(y * S)); j < y1; j++) for (let i = Math.max(0, Math.round(x * S)); i < x1; i++) { const k = j * w + i; H[k] = z; rm[k * 4 + 1] = ro * 255; rm[k * 4 + 2] = me * 255; }
+  }
+  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k += 4) {
+    const a = (H[j * w + (i + w - 1) % w] - H[j * w + (i + 1) % w]) * S / 4, b = (H[(j + h - 1) % h * w + i] - H[(j + 1) % h * w + i]) * S / 4, l = 127.5 / Math.hypot(a, b, 1);
+    nm[k] = a * l + 127.5; nm[k + 1] = b * l + 127.5; nm[k + 2] = l + 127.5; nm[k + 3] = 255;
+  }
+  const tex = (d) => { const t = new THREE.DataTexture(d, w, h); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / tileW, 1 / tileH); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
+  const rough = tex(rm); return { normalMap: tex(nm), roughnessMap: rough, metalnessMap: rough, roughness: 1, metalness: 1 };
 }
+// A wall with one window per tileW × tileH ft: the picture holds 2 × 2 windows that differ a little (blinds, reflections, stains), the relief one.
+// t.userData = { tile, relief }: box() fits whole windows to a wall with tile, wallOf() makes the material
+function facade({ wall, glass, frame, trim, tileW, tileH, winW, winH, sill, band, grille, seed = 5 }) {
+  const S = 32, W = 2 * tileW, H = 2 * tileH, x0 = (tileW - winW) / 2, y1 = sill + winH, F = 0.2, B = 0.13, edge = x0 > 0.55;   // S = pixels per foot
+  const nx = Math.max(2, Math.round(winW / 2.2)), pw = (winW - 2 * F - (nx - 1) * B) / nx, tall = winH > 4.4, hs = tall ? [winH * 0.68 - F, winH * 0.32 - F - B] : [winH - 2 * F], panes = [];
+  hs.forEach((h, j) => { for (let i = 0; i < nx; i++) panes.push([x0 + F + i * (pw + B), sill + F + j * (hs[0] + B), pw, h]); });
+  const t = canvasTex(Math.round(W * S), Math.round(H * S), W, H, (g, w, h, r) => {
+    g.fillStyle = wall; g.fillRect(0, 0, w, h); speckle(g, w, h, r, 2600, 0.05);
+    for (let i = 0; i < 26; i++) { const q = (1 + r() * 2.5) * S, x = q + r() * (w - 2 * q), y = q + r() * (h - 2 * q), a = g.createRadialGradient(x, y, 0, x, y, q); a.addColorStop(0, `rgba(${r() < .5 ? '70,58,44' : '255,250,240'},.055)`); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(x - q, y - q, 2 * q, 2 * q); }
+    const R = (x, y, rw, rh, c) => { g.fillStyle = c; g.fillRect(x, y, rw, rh); }, down = (x, ya, rw, yb, ca, cb) => { const q = g.createLinearGradient(0, ya, 0, yb); q.addColorStop(0, ca); q.addColorStop(1, cb); R(x, Math.min(ya, yb), rw, Math.abs(yb - ya), q); };
+    for (let n = 0; n < 4; n++) {
+      g.setTransform(S, 0, 0, -S, (n % 2) * tileW * S, h - (n >> 1) * tileH * S);                 // feet, y up, from the tile's lower left corner
+      if (trim) R(0, 0, tileW, 0.9, trim);                                                        // floor-line band
+      if (band) R(0, y1 + 0.25, tileW, 0.25, band);
+      if (edge) { R(x0 - .35, sill, winW + .7, winH + .35, 'rgba(255,255,255,.26)'); R(x0 - .4, sill - .3, winW + .8, .3, 'rgba(255,255,255,.4)'); }   // surround, sill
+      for (const x of [x0 - .1, x0 + winW - .25]) for (let k = 0; k < 3; k++) down(x + (r() - .5) * .4, sill - .3, .06 + r() * .12, sill - .3 - (0.3 + r() * 0.6) * (sill - .4), 'rgba(62,50,38,.15)', 'rgba(62,50,38,0)');   // rain marks under the sill's ends
+      R(x0, sill, winW, winH, frame);
+      const blind = r() < 0.45 ? 0.25 + r() * 0.5 : 0, far = r() * 0.2;
+      for (const [x, y, w1, h1] of panes) {
+        down(x, y, w1, y + h1, glass[1], glass[0]); R(x, y, w1, h1, 'rgba(196,220,234,.2)'); R(x, y, w1, h1, `rgba(16,24,32,${far * 0.35 + r() * 0.08})`);
+        g.save(); g.beginPath(); g.rect(x, y, w1, h1); g.clip();
+        if (blind) R(x, y1 - blind * winH, w1, winH, 'rgba(222,212,192,.42)');
+        g.fillStyle = 'rgba(214,232,244,.13)'; const a = x0 + winW * (0.2 + far); g.beginPath(); g.moveTo(a, sill); g.lineTo(a + winW * .22, sill); g.lineTo(a + winW * .55, y1); g.lineTo(a + winW * .33, y1); g.fill();   // the sky in the glass
+        down(x, y + h1, w1, y + h1 - 0.45, 'rgba(8,12,16,.5)', 'rgba(8,12,16,0)'); R(x, y, .09, h1, 'rgba(8,12,16,.35)'); g.restore();                // shade of the reveal
+      }
+      if (grille) for (let x = x0 + .4; x < x0 + winW - .2; x += .42) R(x, sill + .1, .06, winH - .2, 'rgba(30,30,30,.75)');
+      down(x0, y1, winW, y1 - 0.3, 'rgba(0,0,0,.45)', 'rgba(0,0,0,0)');
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }, seed);
+  t.userData = { tile: { w: tileW, h: tileH, winW, winH, sill }, relief: relief(tileW, tileH, [...(trim ? [[0, 0, tileW, .9, .1]] : []), ...(edge ? [[x0 - .35, sill, winW + .7, winH + .35, .12], [x0 - .4, sill - .3, winW + .8, .3, .25]] : []),
+    [x0, sill, winW, winH, -.22, .5, .2], ...panes.map(p => [...p, -.3, .07, .4])]) };
+  return t;
+}
+// the offset keeps a wall in front of a column or slab edge that ends flush with it
+const wallOf = (t) => { const m = new THREE.MeshStandardMaterial({ map: t, ...t.userData.relief, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); m.userData.tile = t.userData.tile; return m; };
 
 export function initTextures() {
   T.concrete = canvasTex(256, 256, 12, 12, (g, w, h, r) => {
@@ -91,19 +127,6 @@ export function initTextures() {
     g.fillStyle = '#8b6f4a'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 10; i++) { const y = (i + .5) * h / 10; g.fillStyle = '#5e8f37'; g.fillRect(0, y - 7, w, 14); }
     for (let i = 0; i < 2500; i++) { g.fillStyle = 'rgba(30,60,10,.25)'; g.fillRect(r() * w, r() * h, 1, 2); }
-  });
-  T.fields = canvasTex(1024, 1024, 1600, 1600, (g, w, h, r) => {
-    const cols = ['#7d9a4c', '#8aa858', '#6f8f3e', '#a28b5e', '#937a52', '#9fb065', '#5f8a3a', '#b29a6a'];
-    g.fillStyle = '#8f8a5e'; g.fillRect(0, 0, w, h);
-    const cell = 64;
-    for (let y = 0; y < h; y += cell) for (let x = 0; x < w; x += cell * 2) {
-      const ww = cell * (1 + Math.floor(r() * 3));
-      g.fillStyle = cols[Math.floor(r() * cols.length)]; g.fillRect(x, y, ww, cell);
-      g.strokeStyle = 'rgba(0,0,0,.06)';
-      for (let k = 2; k < cell; k += 4) { g.beginPath(); g.moveTo(x, y + k); g.lineTo(x + ww, y + k); g.stroke(); }
-      g.strokeStyle = 'rgba(120,100,70,.55)'; g.lineWidth = 2; g.strokeRect(x, y, ww, cell); g.lineWidth = 1;
-    }
-    speckle(g, w, h, r, 9000, 0.06, 2);
   });
   T.brick = canvasTex(192, 96, 4, 2, (g, w, h, r) => {
     g.fillStyle = '#cbbba1'; g.fillRect(0, 0, w, h);
@@ -134,6 +157,21 @@ export function initTextures() {
     g.fillStyle = '#9aa3a9'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 12; i++) { g.fillStyle = '#7d868c'; g.fillRect(0, i * h / 12, w, 2); }
   });
+  {                                                                                                   // M.glass: a framed pane every 4 × 4.5 ft; box() fits whole panes to a window
+    const w = 4, h = 4.5, F = 0.13, S = 32;
+    T.glass = canvasTex(4 * w * S, 2 * h * S, 4 * w, 2 * h, (g, W, H, r) => {
+      g.fillStyle = '#3f474d'; g.fillRect(0, 0, W, H);
+      for (let k = 0; k < 8; k++) { const x = (k % 4 * w + F) * S, y = ((k >> 2) * h + F) * S, pw = (w - 2 * F) * S, ph = (h - 2 * F) * S, q = g.createLinearGradient(0, y, 0, y + ph), a = r() * .22; q.addColorStop(0, '#5a7d94'); q.addColorStop(1, '#a3c0cf'); g.fillStyle = q; g.fillRect(x, y, pw, ph); g.fillStyle = `rgba(14,22,30,${a})`; g.fillRect(x, y, pw, ph);
+        g.fillStyle = 'rgba(214,232,244,.13)'; g.beginPath(); g.moveTo(x + pw * (.1 + a), y + ph); g.lineTo(x + pw * (.35 + a), y + ph); g.lineTo(x + pw * (.75 + a), y); g.lineTo(x + pw * (.5 + a), y); g.fill(); g.fillStyle = 'rgba(8,12,16,.4)'; g.fillRect(x, y, pw, 5); g.fillRect(x, y, 3, ph); }
+    });
+    T.glass.userData = { tile: { w, h }, relief: relief(w, h, [[0, 0, w, h, 0, .5, .3], [F, F, w - 2 * F, h - 2 * F, -.08, .07, .4]]) };
+  }
+  T.roller = canvasTex(256, 128, 8, 4, (g, w, h, r) => {                                              // roller shutter: 4 in slats, a little grime
+    g.fillStyle = '#a2abb1'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 12; i++) { const y = i * h / 12; g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0, y + 2, w, 3); g.fillStyle = 'rgba(40,46,52,.55)'; g.fillRect(0, y + h / 12 - 2, w, 2); }
+    for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(84,64,44,${.03 + r() * .07})`; g.fillRect(r() * w, 0, 1 + r() * 5, h); } speckle(g, w, h, r, 500, .05);
+  });
+  T.roller.userData.relief = relief(1, 1 / 3, [[0, 0, 1, .05, -.05, .5, .5], [0, .05, 1, .06, 0, .45, .5], [0, .11, 1, .13, .03, .45, .5], [0, .24, 1, .06, 0, .45, .5], [0, .3, 1, .04, -.05, .5, .5]], 60);
   T.paddy = canvasTex(256, 256, 16, 16, (g, w, h, r) => {
     g.fillStyle = '#d4a53c'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 64; i++) { g.strokeStyle = `rgba(150,105,25,${.15 + r() * .2})`; g.beginPath(); const y = i * 4 + r() * 2; g.moveTo(0, y); g.bezierCurveTo(w / 3, y + r() * 6 - 3, 2 * w / 3, y + r() * 6 - 3, w, y); g.stroke(); }
@@ -144,8 +182,8 @@ export function initTextures() {
     for (let k = -w; k < 2 * w; k += 21) { g.beginPath(); g.moveTo(k, h); g.lineTo(k + h, 0); g.stroke(); }
   });
   T.office = facade({ wall: '#f1eee8', glass: ['#3e5d73', '#7d9bb0'], frame: '#2c3338', tileW: 10, tileH: 12, winW: 8, winH: 7, sill: 3, trim: '#d8d2c8' });
-  T.house = facade({ wall: '#efe6d6', glass: ['#4d6170', '#93a9b8'], frame: '#6b4a32', tileW: 12, tileH: 11, winW: 5, winH: 5, sill: 3, trim: '#cdbfa6' });
-  T.flats = facade({ wall: '#e9e2d6', glass: ['#455b6b', '#8aa1b1'], frame: '#5b5e60', tileW: 10, tileH: 10, winW: 4.5, winH: 5, sill: 3, trim: '#c9bfae' });
+  T.house = facade({ wall: '#efe6d6', glass: ['#4d6170', '#93a9b8'], frame: '#6b4a32', tileW: 12, tileH: 11, winW: 5, winH: 5, sill: 3, trim: '#cdbfa6', grille: true });
+  T.flats = facade({ wall: '#e9e2d6', glass: ['#455b6b', '#8aa1b1'], frame: '#5b5e60', tileW: 10, tileH: 10, winW: 4.5, winH: 5, sill: 3, trim: '#c9bfae', grille: true });
   T.flour = facade({ wall: '#d9783a', glass: ['#38505e', '#6f8c9c'], frame: '#a8323e', tileW: 12, tileH: 13, winW: 4, winH: 5, sill: 4, trim: '#b8404b' });
   T.annex = facade({ wall: '#e08a4c', glass: ['#38505e', '#6f8c9c'], frame: '#a8323e', tileW: 10, tileH: 11, winW: 5, winH: 5.5, sill: 3, trim: '#b8404b' });
   T.lab = facade({ wall: '#f4f5f6', glass: ['#3c5a70', '#86a3b6'], frame: '#2f6fa8', tileW: 8, tileH: 12, winW: 4, winH: 4, sill: 4, band: '#2f6fa8' });
@@ -195,12 +233,16 @@ export function initTextures() {
     g.strokeStyle = 'rgba(70,50,25,.6)'; g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2);
   }, 17);
   T.cladOrange = cladding('#e08a4c', '#c8733a');
-  T.orangeWall = canvasTex(128, 176, 8, 22, (g, w, h, r) => {
-    g.fillStyle = '#dc8044'; g.fillRect(0, 0, w, h); speckle(g, w, h, r, 500, 0.05);
-    g.fillStyle = '#b8404b'; g.fillRect(0, h - 10, w, 10);                                  // plinth band
-    g.fillStyle = '#3a2c26'; g.fillRect(w * 0.25, h * 0.06, w * 0.5, h * 0.07);             // high-level vent
-    g.strokeStyle = '#b8404b'; g.lineWidth = 3; g.strokeRect(w * 0.25 - 2, h * 0.06 - 2, w * 0.5 + 4, h * 0.07 + 4);
+  T.orangeWall = canvasTex(512, 704, 16, 22, (g, w, h, r) => {                              // rendered brick bays of 8 ft: pilaster, plinth band, high-level louvred vent
+    g.fillStyle = '#dc8044'; g.fillRect(0, 0, w, h); speckle(g, w, h, r, 2600, 0.05);
+    for (const x of [0, 256]) {
+      g.fillStyle = 'rgba(255,225,190,.13)'; g.fillRect(x, 0, 40, h); g.fillStyle = '#b8404b'; g.fillRect(x, h - 40, 256, 40);
+      g.fillRect(x + 82, 48, 132, 72); for (let i = 0; i < 7; i++) { g.fillStyle = '#33261f'; g.fillRect(x + 90, 56 + i * 8, 116, 6); g.fillStyle = '#7a4a34'; g.fillRect(x + 90, 61 + i * 8, 116, 2); }
+      for (let i = 0; i < 7; i++) { const y = 120, l = 50 + r() * 150, q = g.createLinearGradient(0, y, 0, y + l); q.addColorStop(0, 'rgba(62,44,32,.22)'); q.addColorStop(1, 'rgba(62,44,32,0)'); g.fillStyle = q; g.fillRect(x + 84 + r() * 122, y, 2 + r() * 7, l); }
+      const q = g.createLinearGradient(0, h - 40, 0, h - 130); q.addColorStop(0, 'rgba(92,66,44,.3)'); q.addColorStop(1, 'rgba(92,66,44,0)'); g.fillStyle = q; g.fillRect(x, h - 130, 256, 90);
+    }
   }, 31);
+  T.orangeWall.userData = { tile: { w: 8, h: 22 }, relief: relief(8, 22, [[0, 0, 1.25, 22, .2], [0, 0, 8, 1.25, .3], [2.55, 18.2, 4.15, 2.3, .15], ...Array.from({ length: 7 }, (_, i) => [2.8, 18.5 + i * .25, 3.65, .13, -.15])]) };
   T.stone = canvasTex(128, 128, 4, 4, (g, w, h, r) => {
     g.fillStyle = '#9a8f80'; g.fillRect(0, 0, w, h);
     let y = 0; while (y < h) { const rh = 10 + r() * 14; let x = -r() * 20; while (x < w) { const rw = 18 + r() * 30, l = 140 + r() * 60; g.fillStyle = `rgb(${l},${l * 0.93},${l * 0.84})`; g.fillRect(x + 1, y + 1, rw - 2, rh - 2); x += rw; } y += rh; }
@@ -235,8 +277,26 @@ export function initTextures() {
   })();
   T.officeSign = (() => {
     const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d');
-    x.clearRect(0, 0, 512, 96); x.fillStyle = '#f4efe4'; x.font = 'bold 38px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('HEAD OFFICE  ·  RECEPTION', 256, 50);
+    x.clearRect(0, 0, 512, 96); x.fillStyle = '#f4efe4'; x.font = 'bold 34px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('HEAD OFFICE  ·  RECEPTION', 256, 50, 490);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  T.decal = (() => {                                                                                 // stains for decal(): four soft pictures in one sheet, clear at every edge
+    const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'), r = rng(29), N = 512;
+    const blob = (x, y, rx, ry, col, a) => { g.save(); g.translate(x, y); g.scale(1, ry / rx); const q = g.createRadialGradient(0, 0, 0, 0, 0, rx); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(0.55, `rgba(${col},${a * 0.6})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(-rx, -rx, rx * 2, rx * 2); g.restore(); };
+    const cell = (i, draw) => { g.save(); g.translate((i % 2) * N, (i >> 1) * N); g.beginPath(); g.rect(0, 0, N, N); g.clip(); draw(); g.restore(); };
+    cell(0, () => { for (const x of [130, 185, 327, 382]) for (let y = 40; y < 472; y += 5) { const e = Math.min(1, (y - 40) / 110, (472 - y) / 110); g.fillStyle = `rgba(38,34,30,${e * (0.1 + r() * 0.13)})`; g.fillRect(x - 17 + r() * 3, y, 30 + r() * 4, 3.4); } });   // tracks
+    cell(1, () => { for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = r() ** 2 * 170, q = 14 + r() * 58; blob(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, q, q * (0.6 + r() * 0.5), '24,21,20', 0.16 + r() * 0.22); } });   // oil
+    cell(2, () => { for (let i = 0; i < 60; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 165, q = 24 + r() * 58; blob(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, q, q * (0.5 + r() * 0.6), r() < .5 ? '176,150,112' : '150,124,88', 0.07 + r() * 0.1); } });   // dust
+    cell(3, () => { for (let i = 0; i < 9000; i++) { const a = r() * 6.28, d = r() ** 0.8 * 225; g.fillStyle = `rgba(${182 + r() * 40 | 0},${142 + r() * 40 | 0},${72 + r() * 40 | 0},${(1 - d / 235) * 0.75})`; g.fillRect(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, 3 + r() * 3, 2 + r() * 2); } });   // paddy
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  })();
+  T.hedge = (() => {                                                                                 // clipped hedge: leaves over dark gaps, the same leaves in the relief
+    const w = 8, h = 4, r = rng(53), leaves = Array.from({ length: 1500 }, () => [r() * w, r() * h, .13 + r() * .16, r()]);
+    const t = canvasTex(512, 256, w, h, (g, W, H) => {
+      g.fillStyle = '#2f4f22'; g.fillRect(0, 0, W, H); const S = W / w;
+      leaves.forEach(([x, y, s, l]) => { for (const dx of [0, x < 1 ? w : -w]) for (const dy of [0, y < 1 ? h : -h]) { g.fillStyle = `hsl(${88 + l * 22},${36 + l * 14}%,${25 + l * 19}%)`; g.beginPath(); g.ellipse((x + dx) * S, H - (y + dy) * S, s * S, s * S * .55, l * 40, 0, 7); g.fill(); } });
+    });
+    t.userData.relief = relief(w, h, leaves.map(([x, y, s, l]) => [x - s * .7, y - s * .5, s * 1.4, s, .02 + l * .07, 1]), 32); return t;
   })();
   T.bags = canvasTex(128, 48, 2.6, 0.9, (g, w, h) => {
     g.fillStyle = '#efeee6'; g.fillRect(0, 0, w, h);
@@ -256,7 +316,7 @@ export function initMaterials() {
     gravel: std({ map: T.gravel, roughness: 1 }),
     grass: std({ map: T.grass, roughness: 1 }),
     crop: std({ map: T.crop, roughness: 1 }),
-    fields: std({ map: T.fields, roughness: 1 }),
+    fields: std({ roughness: 1 }),                                                                    // painted by ground.js
     brick: std({ map: T.brick }),
     plaster: std({ color: 0xece6db }),
     roof: std({ map: T.roof, metalness: 0.35, roughness: 0.55 }),
@@ -268,35 +328,36 @@ export function initMaterials() {
     trimRed: std({ color: 0xb3262d, metalness: 0.2, roughness: 0.5 }),
     trimGreen: std({ color: 0x2f6b4f, metalness: 0.2, roughness: 0.5 }),
     louvre: std({ map: T.louvre, metalness: 0.2 }),
-    shutter: std({ map: T.shutter, metalness: 0.5, roughness: 0.45 }),
+    shutter: std({ map: T.shutter, metalness: 0.5, roughness: 0.45 }),                                // front.js and ultra.js make shop fronts from it; shutter() itself uses roller
+    roller: std({ map: T.roller, ...T.roller.userData.relief }),
     steel: std({ color: 0x7c858c, metalness: 0.6, roughness: 0.4 }),
-    steelDark: std({ color: 0x3d4448, metalness: 0.5, roughness: 0.5 }),
+    steelDark: std({ color: 0x5b666c, metalness: 0.3, roughness: 0.5 }),
     steelGreen: std({ color: 0x3f8a5a, metalness: 0.35, roughness: 0.45 }),
     steelBlue: std({ color: 0x2f6db0, metalness: 0.35, roughness: 0.45 }),
     stainless: std({ color: 0xdfe3e6, metalness: 0.9, roughness: 0.22 }),
     yellow: std({ color: 0xf2c230, roughness: 0.5 }),
     rail: std({ color: 0xe8b62c, metalness: 0.3, roughness: 0.5 }),
     slab: std({ color: 0xb9b6b0 }),
-    glass: std({ color: 0x51718a, metalness: 0.6, roughness: 0.1 }),
-    office: std({ map: T.office }),
-    house: std({ map: T.house }),
-    flats: std({ map: T.flats }),
-    flour: std({ map: T.flour }),
-    annex: std({ map: T.annex }),
+    glass: wallOf(T.glass),
+    office: wallOf(T.office),
+    house: wallOf(T.house),
+    flats: wallOf(T.flats),
+    flour: wallOf(T.flour),
+    annex: wallOf(T.annex),
     flourTrim: std({ color: 0xb8404b }),
-    lab: std({ map: T.lab }),
-    cabin: std({ map: T.cabin }),
+    lab: wallOf(T.lab),
+    cabin: wallOf(T.cabin),
     paddy: std({ map: T.paddy, roughness: 1 }),
     husk: std({ color: 0xa57b45, roughness: 1 }),
     chimney: std({ color: 0x9a948c }),
     solar: std({ map: T.solar, metalness: 0.5, roughness: 0.25 }),
-    whitePaint: std({ color: 0xf4f4f0 }),
+    whitePaint: std({ color: 0xf4f4f0 }), roadPaint: std({ color: 0xdcd8cc, roughness: 0.95 }),
     tarp: std({ color: 0x2b6cb3, roughness: 0.7 }),
     trunk: std({ color: 0x6b5138 }),
     leaf: std({ color: 0xffffff }),
     ghost: new THREE.MeshStandardMaterial({ color: 0xbdb6d6, transparent: true, opacity: 0.38, depthWrite: false, roughness: 0.9 }),
     ghostEdge: new THREE.LineBasicMaterial({ color: 0x6d5fa8, transparent: true, opacity: 0.8 }),
-    hatch: new THREE.MeshBasicMaterial({ map: T.hatch, transparent: true, opacity: 0.55, depthWrite: false }),
+    hatch: new THREE.MeshBasicMaterial({ map: T.hatch, transparent: true, opacity: 0.3, depthWrite: false }),
     freeEdge: new THREE.LineBasicMaterial({ color: 0x1e9a5a }),
     truckArt: std({ map: T.truckArt }),
     cab: std({ color: 0xd8362f, roughness: 0.5 }),
@@ -325,29 +386,30 @@ export function initMaterials() {
     trolley: std({ color: 0x2c5fa8, metalness: 0.3, roughness: 0.55 }),
     wood: std({ color: 0x8a6a45 }),
     stone: std({ map: T.stone, roughness: 0.9 }),
-    hedge: std({ color: 0x3d6b2f, roughness: 1 }),
+    hedge: std({ map: T.hedge, normalMap: T.hedge.userData.relief.normalMap, roughness: 1 }),
     flowers: std({ color: 0xd94f7a, roughness: 1 }),
-    water: std({ color: 0x5b7f95, metalness: 0.3, roughness: 0.15 }),
-    orangeWall: std({ map: T.orangeWall }),
+    water: std({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, color: 0x5b7f95, metalness: 0.3, roughness: 0.15 }),
+    orangeWall: wallOf(T.orangeWall),
     cladOrange: std({ map: T.cladOrange, metalness: 0.15, roughness: 0.6 }),
     sign: std({ map: T.sign, roughness: 0.6 }),
     gateSign: std({ map: T.gateSign, roughness: 0.6, side: THREE.DoubleSide }),
     canopyWhite: std({ color: 0xf2f3f1, roughness: 0.5 }), canopyBand: std({ color: 0x2b7a4b, roughness: 0.5 }),
     floorSlab: std({ map: T.concrete, color: 0xd9d6d0 }),
     labBench: std({ color: 0xdfe6ea, roughness: 0.4 }),
-    hq: std({ map: T.hq }), ops: std({ map: T.ops }), beige: std({ map: T.beige }), timber: std({ map: T.timber, roughness: 0.7 }),
-    stoneDark: std({ map: T.stone, color: 0x7d7a76, roughness: 0.85 }), plasterBeige: std({ color: 0xd9c8ad, roughness: 0.9 }),
+    hq: wallOf(T.hq), ops: wallOf(T.ops), beige: wallOf(T.beige), timber: std({ map: T.timber, roughness: 0.7 }),
+    stoneDark: std({ map: T.stone, color: 0x7d7a76, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), plasterBeige: std({ color: 0xd9c8ad, roughness: 0.9 }),
     bedSoil: std({ color: 0x5b4330, roughness: 1 }), straw: std({ color: 0xc9b27a, roughness: 1 }), polytunnel: new THREE.MeshStandardMaterial({ color: 0xf2f4f2, transparent: true, opacity: 0.55, roughness: 0.4, side: THREE.DoubleSide, depthWrite: false }),
     plant: std({ color: 0xffffff, roughness: 0.9 }),
     hqSign: new THREE.MeshStandardMaterial({ map: T.hqSign, transparent: true, roughness: 0.6 }),
     glassRail: new THREE.MeshStandardMaterial({ color: 0xbcd6e3, transparent: true, opacity: 0.35, metalness: 0.2, roughness: 0.1, depthWrite: false }),
     officeSign: new THREE.MeshStandardMaterial({ map: T.officeSign, transparent: true, roughness: 0.6 }),
     fin: std({ color: 0xb9bec4, metalness: 0.6, roughness: 0.35 }),
-    darkMetal: std({ color: 0x2f3337, metalness: 0.5, roughness: 0.45 }),
+    darkMetal: std({ color: 0x4a5258, metalness: 0.3, roughness: 0.45 }),
     cushion: std({ color: 0x5a6f82, roughness: 0.9 }), bedding: std({ color: 0xe8e2d4, roughness: 0.9 }),
     paver: std({ color: 0xc7ab98, roughness: 0.95 }), kerb: std({ color: 0xa7a59f, roughness: 0.85 }),   // v37: footpath tuff tiles + kerb stones
     tile: std({ color: 0xcfc8bc, roughness: 0.7 }), partition: std({ color: 0xf1eee8, roughness: 0.85 }),
     brickFace: std({ map: T.brick, color: 0xd28a6a }),
+    decal: std({ map: T.decal, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, roughness: 1 }),
   });
   // status palette (for "colour by status")
   M.status = {
@@ -356,7 +418,7 @@ export function initMaterials() {
     relocated: std({ color: 0xc9a227 }),
     free: std({ color: 0x5bbf86 }),
     review: std({ color: 0xa392d6 }),
-    infra: std({ color: 0xc8c4bc }),
+    infra: std({ color: 0x9d998f }),
   };
 }
 
@@ -372,9 +434,16 @@ export function worldBox(w, h, d) {
 }
 const mesh = (g, m, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; return o; };
 
+// whole windows on each side of a facade box: the picture is stretched a little to a round number of them (floors given = that many rows)
+function fitWindows(g, w, h, d, { w: tw, h: th }, floors) {
+  const uv = g.attributes.uv, n = floors || Math.round(h / th), kv = n ? n * th / h : 1;
+  [d, d, 0, 0, w, w].forEach((L, f) => { if (!L) return; const m = Math.round(L / tw), ku = m ? Math.min(m * tw / L, 1.95 / kv) : 1; for (let k = f * 4; k < f * 4 + 4; k++) uv.setXY(k, m ? (uv.getX(k) - L / 2) * ku + m * tw / 2 : uv.getX(k), uv.getY(k) * kv); });
+  return g;
+}
 // axis-aligned box from a plan rectangle
-export function box(parent, x1, y1, x2, y2, h, mat, z0 = 0, cast = true) {
-  const o = mesh(worldBox(x2 - x1, h, y2 - y1), mat, cast);
+export function box(parent, x1, y1, x2, y2, h, mat, z0 = 0, cast = true, floors = 0) {
+  const g = worldBox(x2 - x1, h, y2 - y1); if (mat.userData && mat.userData.tile) fitWindows(g, x2 - x1, h, y2 - y1, mat.userData.tile, floors);
+  const o = mesh(g, mat, cast);
   o.position.set((x1 + x2) / 2, z0 + h / 2, -(y1 + y2) / 2);
   parent.add(o); return o;
 }
@@ -408,11 +477,25 @@ export function segBox(parent, a, b, thick, h, mat, z0 = 0) {
 
 // cylinder (vertical) at plan point
 export function cyl(parent, x, y, r, h, mat, z0 = 0, seg = 24, rTop = r) {
-  const o = mesh(new THREE.CylinderGeometry(rTop, r, h, seg), mat);
+  const g = new THREE.CylinderGeometry(rTop, r, h, seg), uv = g.attributes.uv, side = (seg + 1) * 2, R = Math.max(r, rTop);   // UVs in feet, as on worldBox
+  for (let i = 0; i < uv.count; i++) i < side ? uv.setXY(i, uv.getX(i) * 2 * Math.PI * R, uv.getY(i) * Math.hypot(h, r - rTop)) : uv.setXY(i, uv.getX(i) * 2 * R, uv.getY(i) * 2 * R);
+  const o = mesh(g, mat);
   o.position.set(x, z0 + h / 2, -y); parent.add(o); return o;
 }
 
-// Pre-engineered gable shed. r = plan rect; ridge runs along the long side unless o.axis given.
+// round basin: a rim round open water, which stands clear of the stone (flat on top of it the two flicker from far away). h = top of the rim over z0
+export function basin(parent, x, y, r, h, mat, water, z0 = 0, seg = 32, wall = 0.6) {
+  const i = r - wall, g = new THREE.LatheGeometry([[r, 0], [r, h], [r, h], [i, h], [i, h], [i, h - 1.2]].map(p => new THREE.Vector2(...p)), seg), uv = g.attributes.uv, at = [0, h, h, h + wall, h + wall, h + wall + 1.2];
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 2 * Math.PI * r, at[k % 6]);          // in feet, as on cyl()
+  const o = mesh(g, mat); o.position.set(x, z0, -y); parent.add(o);
+  const w = new THREE.Mesh(new THREE.CircleGeometry(i, seg), water); w.rotation.x = -Math.PI / 2; w.position.set(x, z0 + h - 0.35, -y); w.receiveShadow = true; parent.add(w);
+}
+// the same as a rectangle
+export function trough(parent, x1, y1, x2, y2, h, mat, water, z0 = 0, wall = 0.4) {
+  [[x1, y1, x2, y1 + wall], [x1, y2 - wall, x2, y2], [x1, y1 + wall, x1 + wall, y2 - wall], [x2 - wall, y1 + wall, x2, y2 - wall]].forEach(q => box(parent, ...q, h, mat, z0)); box(parent, x1 + wall, y1 + wall, x2 - wall, y2 - wall, 0.1, water, z0 + h - 0.35, false);
+}
+
+// Pre-engineered gable shed. r = plan rect; ridge runs along the long side unless o.axis given. o.pipes: false = no downpipes
 export function gableShed(parent, r, o = {}) {
   const g = new THREE.Group();
   const W0 = r.x2 - r.x1, D0 = r.y2 - r.y1;
@@ -426,7 +509,9 @@ export function gableShed(parent, r, o = {}) {
   [[0, (L + 0.6) / 2 - t / 2, W + 0.6, t], [0, -(L + 0.6) / 2 + t / 2, W + 0.6, t], [(W + 0.6) / 2 - t / 2, 0, t, L + 0.6], [-(W + 0.6) / 2 + t / 2, 0, t, L + 0.6]].forEach(([px, pz, sx, sz]) => {
     const pw = mesh(worldBox(sx, plinth, sz), pm); pw.position.set(px, plinth / 2, pz); g.add(pw); keep.push(pw);
   });
-  const w = mesh(worldBox(W, eave - plinth, L), wallMat); w.position.y = plinth + (eave - plinth) / 2; g.add(w);
+  const wg = worldBox(W, eave - plinth, L); if (wallMat.userData.tile) fitWindows(wg, W, eave - plinth, L, wallMat.userData.tile);
+  wg.setIndex([...wg.index.array].filter((_, i) => i < 12 || i > 23)); wg.clearGroups();                // four walls only: no lid, and no floor hanging at plinth height
+  const w = mesh(wg, wallMat); w.position.y = plinth + (eave - plinth) / 2; g.add(w);
   // gable triangles
   const tri = new THREE.Shape([new THREE.Vector2(-W / 2, 0), new THREE.Vector2(W / 2, 0), new THREE.Vector2(0, rise)]);
   const tg = new THREE.ShapeGeometry(tri);
@@ -444,11 +529,23 @@ export function gableShed(parent, r, o = {}) {
     rp.position.set(s * run / 2, eave + rise - run * Math.tan(a) / 2 + 0.35, 0);
     rp.rotation.z = -s * a; rg.add(rp);
     // eave gutter
-    const gt = mesh(worldBox(0.6, 0.8, L + 2 * oh), trim); gt.position.set(s * run, eave + rise - run * Math.tan(a) + 0.1, 0); rg.add(gt);
+    const gy = eave + rise - run * Math.tan(a) + 0.1, gt = mesh(worldBox(0.6, 0.8, L + 2 * oh), trim); gt.position.set(s * run, gy, 0); rg.add(gt);
+    // downpipes from the gutter to the ground, about every 30 ft; one that would run through a door or a canopy is left out
+    const np = Math.max(2, Math.round(L / 30) + 1);
+    if (o.pipes !== false) for (let i = 0; i < np; i++) {
+      const wx = W / 2 + 0.62, dx = run - wx, top = gy - 1.6 - dx * 0.4, neck = worldBox(0.36, Math.hypot(dx, gy - top), 0.36), pipe = worldBox(0.4, top, 0.4), shoe = worldBox(0.7, 0.4, 0.4);
+      neck.rotateZ(-Math.atan2(dx, gy - top)); neck.translate(wx + dx / 2, (gy + top) / 2, 0); pipe.translate(wx, top / 2, 0); shoe.translate(wx + 0.25, 0.4, 0);
+      const dp = mesh(mergeGeometries([neck, pipe, shoe]), trim); if (s < 0) dp.rotation.y = Math.PI; dp.position.z = (L / 2 - 1.2) * (2 * i / (np - 1) - 1);
+      dp.userData.trim = new THREE.Box3(new THREE.Vector3(wx - 0.12, 0.8, -0.2), new THREE.Vector3(wx + 0.2, top, 0.2)); rg.add(dp);
+    }
+    // ridge cap: a folded sheet over each side
+    const rs = mesh(worldBox(1.7, 0.12, L + 2 * oh + 0.3), trim); rs.position.set(s * 0.8 * Math.cos(a), eave + rise - 0.8 * Math.sin(a) + 0.62, 0); rs.rotation.z = -s * a; rg.add(rs);
+    // drip strip between the brick plinth and the sheets
+    if (plinth > 2) { const ds = mesh(worldBox(0.4, 0.3, L + 0.8), trim); ds.position.set(s * (W / 2 + 0.2), plinth + 0.1, 0); g.add(ds); const de = mesh(worldBox(W + 0.8, 0.3, 0.4), trim); de.position.set(0, plinth + 0.1, s * (L / 2 + 0.2)); g.add(de); }
     // gable fascia (both ends)
     [1, -1].forEach(e => { const f = mesh(worldBox(sw, 0.9, 0.35), trim); f.position.set(s * run / 2, eave + rise - run * Math.tan(a) / 2 + 0.2, e * (L / 2 + oh)); f.rotation.z = -s * a; rg.add(f); });
   });
-  const rc = mesh(worldBox(1.4, 0.6, L + 2 * oh), trim); rc.position.y = eave + rise + 0.6; rg.add(rc);
+  const rc = mesh(worldBox(0.4, 0.3, L + 2 * oh + 0.4), trim); rc.position.y = eave + rise + 0.75; rg.add(rc);
   // corner trims
   [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz]) => { const c = mesh(worldBox(0.5, eave - plinth, 0.5), trim); c.position.set(sx * W / 2, plinth + (eave - plinth) / 2, sz * L / 2); g.add(c); });
   if (o.cut) { g.children.forEach(c => { if (!keep.includes(c) && c !== rg) c.userData.cut = true; }); rg.children.forEach(c => { c.userData.cut = true; }); }
@@ -456,15 +553,15 @@ export function gableShed(parent, r, o = {}) {
   if (o.frames) {
     const n = Math.max(2, Math.round(L / o.frames));
     for (let i = 0; i <= n; i++) {
-      const zl = -L / 2 + 0.6 + (L - 1.2) * i / n;
+      const zl = -L / 2 + 0.8 + (L - 1.6) * i / n;
       [1, -1].forEach(s => {
         const cx = s * (W / 2 - 0.7);
         const col = mesh(worldBox(0.9, eave, 1.3), M.steelDark); col.position.set(cx, eave / 2, zl); g.add(col);
         strut(rg, [cx, -zl, eave - 0.6], [0, -zl, eave + rise - 0.9], 1.1, M.steelDark);
       });
     }
-    strut(rg, [0, L / 2, eave + rise - 0.9], [0, -L / 2, eave + rise - 0.9], 0.5, M.steelDark);
-    [1, -1].forEach(s => strut(g, [s * (W / 2 - 0.7), L / 2, eave - 0.5], [s * (W / 2 - 0.7), -L / 2, eave - 0.5], 0.5, M.steelDark));
+    strut(rg, [0, L / 2 - 0.1, eave + rise - 0.9], [0, 0.1 - L / 2, eave + rise - 0.9], 0.5, M.steelDark);
+    [1, -1].forEach(s => strut(g, [s * (W / 2 - 0.7), L / 2 - 0.1, eave - 0.5], [s * (W / 2 - 0.7), 0.1 - L / 2, eave - 0.5], 0.5, M.steelDark));
   }
   g.position.set((r.x1 + r.x2) / 2, 0, -(r.y1 + r.y2) / 2);
   if (axis === 'x') g.rotation.y = Math.PI / 2;
@@ -476,21 +573,79 @@ export function gableShed(parent, r, o = {}) {
 // roller shutter + canopy on a wall. face: 'E','W','N','S'; (x,y) is the point on the wall line.
 export function shutter(parent, x, y, face, w = 14, h = 16, canopy = true, cut = false) {
   const g = new THREE.Group();
-  const s = mesh(worldBox(w, h, 0.4), M.shutter); s.position.set(0, h / 2, 0.25); g.add(s);
-  const fr = mesh(worldBox(w + 1.2, 1.2, 0.8), M.steelDark); fr.position.set(0, h + 0.6, 0.4); g.add(fr);
-  if (canopy) { const c = mesh(worldBox(w + 4, 0.35, 5), canopy.isMaterial ? canopy : M.trimRed); c.position.set(0, h + 2.4, 2.6); c.rotation.x = 0.12; g.add(c); }
+  const add = (sx, sy, sz, m, px, py, pz) => { const o = mesh(worldBox(sx, sy, sz), m); o.position.set(px, py, pz); g.add(o); return o; };
+  add(w, h, 0.4, M.roller, 0, h / 2, 0.25);                                                 // slats, guide rails, bottom bar, box for the roll
+  [1, -1].forEach(s => add(0.6, h, 0.7, M.steelDark, s * (w / 2 + 0.3), h / 2, 0.35)); add(w, 0.45, 0.6, M.steelDark, 0, 0.35, 0.3);
+  add(w + 1.2, 1.3, 1.1, M.steelDark, 0, h + 0.65, 0.55);
+  if (canopy) {
+    const m = canopy.isMaterial ? canopy : M.trimRed; add(w + 4, 0.2, 5, m, 0, h + 2.4, 2.6).rotation.x = 0.12; add(w + 4, 0.7, 0.15, m, 0, h + 1.95, 5.05); [1, -1].forEach(s => add(0.12, 0.45, 4.9, m, s * (w / 2 + 1.94), h + 2.2, 2.6).rotation.x = 0.12);   // sheet with a turned-down edge
+    [1, -1].forEach(s => { strut(g, [s * (w / 2 + 1.2), 0.3, h - 0.6], [s * (w / 2 + 1.2), -4.4, h + 1.9], 0.22, M.steelDark); strut(g, [s * (w / 2 + 1.2), 0, h + 2.45], [s * (w / 2 + 1.2), -4.8, h + 1.95], 0.22, M.steelDark); });   // brackets
+  }
   g.position.copy(P(x, y, 0));
   g.rotation.y = { S: 0, E: Math.PI / 2, N: Math.PI, W: -Math.PI / 2 }[face];
   if (cut) g.children.forEach(c => { c.userData.cut = true; });
   parent.add(g); return g;
 }
 
-// flat-roof block: floors × floorH, facade material on walls, slab roof, parapet
+// one-way arrow painted on the road, 13 ft long and slim like the real ones (wide ones look like scraps of paper from the overview). heading 0 = north, PI / 2 = west; z = top of the paving
+let _arrow = null;
+export function roadArrow(parent, x, y, heading = 0, z = 0.3) {
+  _arrow ??= new THREE.ShapeGeometry(new THREE.Shape([[-.45, -6.5], [.45, -6.5], [.45, 1.2], [1.7, 1.2], [0, 6.5], [-1.7, 1.2], [-.45, 1.2]].map(([a, b]) => new THREE.Vector2(a, b)))).rotateX(-Math.PI / 2);
+  const o = mesh(_arrow, M.roadPaint, false); o.position.copy(P(x, y, z)); o.rotation.y = heading; parent.add(o); return o;
+}
+// dark charcoal sheet for the parking sheds: the roof picture (surfaces.js), darker. Ask for it in an area's build(), after the pictures are on
+let _dark = null;
+export const darkSheet = () => _dark ??= Object.assign(M.roof.clone(), { color: M.roof.color.clone().multiplyScalar(0.17), onBeforeCompile: M.roof.onBeforeCompile, customProgramCacheKey: M.roof.customProgramCacheKey });
+// a flag flying east from its pole at (x, y), z = its lower edge. stripes: [[from, to, material] …] along its length in ft
+export function flag(parent, x, y, z, h, stripes) {
+  const L = stripes[stripes.length - 1][1];
+  for (const [a, b, mat] of stripes) {
+    const n = Math.max(2, Math.round((b - a) * 2)), g = new THREE.BoxGeometry(b - a, h, 0.07, n), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const u = p.getX(i) + (a + b) / 2, k = u / L; p.setXYZ(i, u, p.getY(i) - 0.35 * k * k, p.getZ(i) + 0.42 * k * Math.sin(u * 1.9 + x)); }
+    g.computeVertexNormals(); const o = mesh(g, mat); o.position.copy(P(x + 0.15, y, z + h / 2)); parent.add(o);
+  }
+}
+
+// the four walls of a plan rectangle: which way each looks (three.js x, z)
+const OUT = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] };
+// a strip along one wall of plan rect r, from a to b (feet along the wall), sticking out by `out`. It gives way: mergeByMaterial() leaves it out where
+// something else already stands (a sign, a door, a canopy, a neighbour's wall)
+function strip(parent, r, side, a, b, z, h, out, mat, cut, gives = true) {
+  const [ox, oz] = OUT[side], q = ox ? [ox > 0 ? r.x2 : r.x1 - out, r.y1 + a, ox > 0 ? r.x2 + out : r.x1, r.y1 + b] : [r.x1 + a, oz > 0 ? r.y1 - out : r.y2, r.x1 + b, oz > 0 ? r.y1 : r.y2 + out];
+  const o = box(parent, ...q, h, mat, z); if (cut) o.userData.cut = true;
+  if (gives) { const t = new THREE.Box3().setFromObject(o).translate(o.position.clone().negate()).expandByScalar(-0.04), k = Math.min(0.3, out * 0.7); if (ox > 0) t.min.x += k; if (ox < 0) t.max.x -= k; if (oz > 0) t.min.z += k; if (oz < 0) t.max.z -= k; o.userData.trim = t; }
+  return o;
+}
+// Sunshade ledge above and sill below every window of a facade wall, where box() draws the windows.
+//   sunshade(g, r, 'SW', M.beige, z0, floors, floorH, { cut: true, mat: M.slab, out: 1.5 })
+//   r = plan rect of the outside of the walls, sides = the walls that get them, wallMat = the facade material on them, z0 = foot of the wall. A wall without windows gets none
+export function sunshade(parent, r, sides, wallMat, z0, floors, floorH, o = {}) {
+  const w = wallMat.userData.tile; if (!w || !w.winW) return;
+  const out = o.out ?? 1.5, mat = o.mat || M.slab;
+  for (const s of sides) {
+    const L = OUT[s][0] ? r.y2 - r.y1 : r.x2 - r.x1, n = Math.round(L / w.w), step = L / n, ky = floorH / w.h, ww = w.winW * step / w.w, lw = step - ww < 2 ? step : ww + 1;   // close windows share one long ledge
+    for (let f = 0; f < floors; f++) for (let i = 0; i < n; i++) {
+      const c = (i + 0.5) * step, z = z0 + f * floorH;
+      strip(parent, r, s, c - lw / 2, c + lw / 2, z + (w.sill + w.winH) * ky + 0.35, 0.35, out, mat, o.cut);
+      strip(parent, r, s, c - Math.min(step, ww + 0.8) / 2, c + Math.min(step, ww + 0.8) / 2, z + w.sill * ky - 0.3, 0.28, 0.4, mat, o.cut);
+    }
+  }
+}
+// what makes a box a building: ledges and sills, a coping on the parapet, a plinth. o.shade: false or a list of sides ('SE'); o.skip: walls that are not there
+function dress(g, r, floors, fh, wallOn, o, par, pm, cut) {
+  const H = floors * fh, mat = pm === M.plaster || pm === M.plasterBeige ? M.slab : pm, there = [...'SNWE'].filter(k => !(o.skip || '').includes(k));
+  for (const k of there) {
+    const m = wallOn(k), L = OUT[k][0] ? r.y2 - r.y1 : r.x2 - r.x1, w = m.userData.tile;
+    if (o.shade !== false && (o.shade || 'SNWE').includes(k)) sunshade(g, r, k, m, 0, floors, fh, { cut, mat });
+    if (par >= 1) { const e = OUT[k][0] ? 0.7 : -0.2, q = strip(g, r, k, e, L - e, H + par, 0.25, 0.9, mat, cut, false); q.position.x -= OUT[k][0] * 0.7; q.position.z -= OUT[k][1] * 0.7; }   // 0.7 over the wall, 0.2 out
+    if ((w || m === M.plaster || m === M.plasterBeige) && m !== M.orangeWall) strip(g, r, k, -0.1, L + 0.1, 0, Math.min(1.5, w && w.sill ? w.sill * fh / w.h - 0.4 : 1.5), 0.12, mat, cut, false);
+  }
+}
+// flat-roof block: floors × floorH, facade material on walls, slab roof, parapet (o: roof, parapet, parapetMat, bands, shade)
 export function block(parent, r, floors, floorH, wallMat, o = {}) {
   const g = new THREE.Group();
-  const H = floors * floorH, roof = o.roof || M.slab;
-  const b = mesh(worldBox(r.x2 - r.x1, H, r.y2 - r.y1), [wallMat, wallMat, roof, roof, wallMat, wallMat]);
-  b.position.set((r.x1 + r.x2) / 2, H / 2, -(r.y1 + r.y2) / 2); g.add(b);
+  const H = floors * floorH, roof = o.roof || M.slab, part = (m, keep) => { const b = box(g, r.x1, r.y1, r.x2, r.y2, H, m, 0, true, floors), i = [...b.geometry.index.array]; b.geometry.setIndex(i.filter((_, k) => keep(k / 6 | 0))); };
+  part(wallMat, f => f < 2 || f > 3); part(roof, f => f === 2);                                       // two plain meshes, so both merge with the area
   const par = o.parapet ?? 3, pm = o.parapetMat || M.plaster, t = 0.7;
   if (par > 0) {
     box(g, r.x1, r.y1, r.x2, r.y1 + t, par, pm, H); box(g, r.x1, r.y2 - t, r.x2, r.y2, par, pm, H);
@@ -499,26 +654,29 @@ export function block(parent, r, floors, floorH, wallMat, o = {}) {
   if (o.bands) for (let f = 1; f < floors; f++) {
     const e = 0.5; box(g, r.x1 - e, r.y1 - e, r.x2 + e, r.y2 + e, 0.8, o.bands, f * floorH - 0.4);
   }
+  dress(g, r, floors, floorH, () => wallMat, o, par, pm, false);
   parent.add(g); g.userData.H = H; return g;
 }
 
 // multi-storey RC block built floor by floor so cut-away shows each floor:
-// slabs + perimeter columns stay, facade walls / bands / parapet / roof are cut.
+// slabs + perimeter columns stay, facade walls / bands / parapet / roof / ledges are cut. o as for block(), + sides, skip, colSpacing
 export function floorsBlock(parent, r, floors, fh, wallMat, o = {}) {
   const g = new THREE.Group(); parent.add(g);
   const H = floors * fh, t = 0.8, cut = (m) => { m.userData.cut = true; return m; };
   for (let f = 0; f < floors; f++) { const s = box(g, r.x1 + t, r.y1 + t, r.x2 - t, r.y2 - t, 0.8, M.floorSlab, f * fh, false); if (f > 0) s.userData.upper = true; }
-  cut(box(g, r.x1, r.y1, r.x2, r.y2, 0.9, o.roof || M.slab, H - 0.9));
+  cut(box(g, r.x1 + .05, r.y1 + .05, r.x2 - .05, r.y2 - .05, 0.9, o.roof || M.slab, H - 0.9));
   const sp = o.colSpacing || 16;
   const colsAlong = (a, b) => { const n = Math.max(1, Math.round((b - a) / sp)); return Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n); };
-  const col = (x, y) => { for (let f = 0; f < floors; f++) { const c = box(g, x - .6, y - .6, x + .6, y + .6, fh, M.plaster, f * fh); if (f > 0) c.userData.upper = true; } };
+  const col = (x, y) => { for (let f = 0; f < floors; f++) { const c = box(g, x - .55, y - .55, x + .55, y + .55, fh, M.plaster, f * fh); if (f > 0) c.userData.upper = true; } };   // just inside the wall's face, or the two flicker
   colsAlong(r.x1 + 0.6, r.x2 - 0.6).forEach(x => [r.y1 + 0.6, r.y2 - 0.6].forEach(y => col(x, y)));
   colsAlong(r.y1 + 0.6, r.y2 - 0.6).forEach(y => [r.x1 + 0.6, r.x2 - 0.6].forEach(x => col(x, y)));
+  const wallOn = (k) => (o.sides && o.sides[k]) || wallMat;
   const sides = { S: [r.x1, r.y1, r.x2, r.y1 + t], N: [r.x1, r.y2 - t, r.x2, r.y2], W: [r.x1, r.y1, r.x1 + t, r.y2], E: [r.x2 - t, r.y1, r.x2, r.y2] };
-  Object.entries(sides).forEach(([k, [a, b, c, d]]) => { if (o.skip && o.skip.includes(k)) return; cut(box(g, a, b, c, d, H, (o.sides && o.sides[k]) || wallMat)); });
+  Object.entries(sides).forEach(([k, [a, b, c, d]]) => { if (o.skip && o.skip.includes(k)) return; cut(box(g, a, b, c, d, H, wallOn(k), 0, true, floors)); });
   const par = o.parapet ?? 3, pm = o.parapetMat || M.plaster;
   if (par > 0) Object.entries(sides).forEach(([k, [a, b, c, d]]) => { if (o.skip && o.skip.includes(k)) return; cut(box(g, a, b, c, d, par, pm, H)); });
   if (o.bands) for (let f = 1; f < floors; f++) cut(box(g, r.x1 - .5, r.y1 - .5, r.x2 + .5, r.y2 + .5, 0.8, o.bands, f * fh - 0.4));
+  dress(g, r, floors, fh, wallOn, o, par, pm, true);
   g.userData.H = H; return g;
 }
 
@@ -563,8 +721,92 @@ export function tag(group, r, info) {
   group.userData.info = info; PICK.push(group); return group;
 }
 
-// ---------- props ----------
-export function truck(parent, x, y, heading = 0, load = false) {
+// ---------- props: catalogue models ----------
+// place() leaves an empty marker (plan feet) where a catalogue model stands; js/props.js draws it. How to use it: top of js/props.js.
+export function place(parent, model, x, y, z = 0, o = {}) {
+  const p = new THREE.Object3D();                                                         // not a Group: mergeByMaterial removes empty groups
+  p.position.set(x, z, -y); p.rotation.y = o.heading || 0;
+  Array.isArray(o.scale) ? p.scale.set(...o.scale) : p.scale.setScalar(o.scale || 1);
+  p.userData.place = { model, variant: o.variant, seed: o.seed || 1, height: o.height, near: o.near, tint: o.tint, route: o.route, walk: o.walk };
+  parent.add(p); PLACED.push(p); return p;
+}
+// flat stain on the ground: kind 'tracks' | 'oil' | 'dust' | 'paddy'; w × d ft, z = top of the ground there. Tracks run along d (north at heading 0)
+const DECALS = ['tracks', 'oil', 'dust', 'paddy'];
+export function decal(parent, x, y, w, d, kind = 'dust', heading = 0, z = 0.3) {
+  const i = DECALS.indexOf(kind); if (i < 0) throw new Error('decal: unknown kind ' + kind);
+  const g = new THREE.PlaneGeometry(w, d), uv = g.attributes.uv; g.rotateX(-Math.PI / 2);
+  for (let k = 0; k < 4; k++) uv.setXY(k, (uv.getX(k) + i % 2) / 2, (uv.getY(k) + 1 - (i >> 1)) / 2);
+  const o = mesh(g, M.decal, false); o.renderOrder = -1; o.position.set(x, z + 0.04, -y); o.rotation.y = heading; parent.add(o); return o;
+}
+// a fixed 0…1 per spot, so a prop keeps its look when others are added before it
+const spot = (x, y, k = 0) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+const one = (list, v) => list[Math.floor(v * list.length)];
+
+const PAVED = 0.3;                                                                        // ft: the top of nearly all the paving. Vehicles stand on it unless the caller gives o.z
+// The builders below keep their old arguments; the optional last one, o, goes to place() (variant, seed, heading, z, near, route, walk …).
+export function truck(parent, x, y, heading = 0, load = false, o = {}) {
+  if (MISSING.has('truck')) return _old_truck(parent, x, y, heading, load);
+  return place(parent, 'truck', x, y, o.z ?? PAVED, { heading, variant: load ? 'tarpaulin' : 'empty', seed: 1 + Math.floor(spot(x, y) * 3), ...o });
+}
+const CAR_PAINT = [0xdedcd5, 0xa9aeb1, 0x5c6167, 0x1b1c1e, 0x7c1219, 0x1f4a8a];             // the car model's seeds 1–6
+export function car(parent, x, y, heading = 0, color = 0xdedede, o = {}) {
+  if (MISSING.has('car')) return _old_car(parent, x, y, heading, color);
+  // nearest paint: the mix of the colour counts as much as how light it is, so a dark navy goes to the blue and not to the black
+  const rgb = (c) => [c >> 16 & 255, c >> 8 & 255, c & 255], off = (c) => { const a = rgb(c), b = rgb(color), A = Math.max(...a, 1), B = Math.max(...b, 1); return a.reduce((s, v, i) => s + (v / A - b[i] / B) ** 2, ((A - B) / 255) ** 2); };
+  const seed = 1 + CAR_PAINT.reduce((b, c, i) => off(c) < off(CAR_PAINT[b]) ? i : b, 0);
+  return place(parent, 'car', x, y, o.z ?? PAVED, { heading, variant: seed % 2 ? 'sedan' : 'hatchback', seed, tint: seed === 4 ? 0xb0c2ec : undefined, ...o });   // a pickup is 17 ft long: ask for it with o.variant. The tint takes the brown of the road dust off the black
+}
+// simple person: raking → worker, kurta2 → worker, otherwise a man in a pose of his own. o.model 'woman' | 'guard' for the others
+export function person(parent, x, y, z = 0, cloth = M.kurta, rake = false, o = {}) {
+  const model = o.model || (rake || cloth === M.kurta2 ? 'worker' : 'man');
+  if (MISSING.has(model)) return _old_person(parent, x, y, z, cloth, rake);
+  const variant = o.model ? undefined : rake ? 'raking' : model === 'worker' ? 'standing' : one(['standing', 'talking', 'standing', 'walking'], spot(x, y));
+  return place(parent, model, x, y, z, { heading: rake ? -1.25 : spot(x, y, 1) * Math.PI * 2, variant, seed: 1 + Math.floor(spot(x, y, 2) * 3), ...o });
+}
+// tractor with trolley; (x, y) is the rear axle of the tractor as before, the model's centre is further back. The catalogue has no tipping trolley: tipTrolley() makes it from blocks
+export function tractor(parent, x, y, heading = 0, trolley = true, tip = 0, o = {}) {
+  if (MISSING.has('tractor')) return _old_tractor(parent, x, y, heading, trolley, tip);
+  tip = trolley ? tip : 0; if (tip) tipTrolley(parent, x, y, o.z ?? PAVED, heading, tip);
+  const b = tip ? -4 : trolley ? 5.77 : -2;                                              // tipping: a little forward, so the raised trolley ends where the old one did
+  return place(parent, 'tractor', x + Math.sin(heading) * b, y - Math.cos(heading) * b, o.z ?? PAVED, { heading, variant: trolley && !tip ? 'with paddy trolley' : 'tractor only', seed: tip ? 1 : 1 + Math.floor(spot(x, y) * 2), ...o });
+}
+// the catalogue trolley (size, colours, place behind the tractor) with its bed raised and the tail board open
+function tipTrolley(parent, x, y, z, heading, tip) {
+  const g = new THREE.Group(), bed = new THREE.Group(); g.position.copy(P(x, y, z)); g.rotation.y = heading; bed.position.set(0, 3.4, 15); bed.rotation.x = tip; g.add(bed); parent.add(g);
+  const add = (to, w, h, d, m, px, py, pz) => { const o = mesh(worldBox(w, h, d), m); o.position.set(px, py, pz); to.add(o); };
+  [-1, 1].forEach(s => {
+    add(g, 0.26, 0.45, 11.8, M.tractorRed, s * 1.5, 3.1, 9.7); strut(g, [s * 1.5, -4.1, 3], [0, -1.2, 1.62], 0.24, M.tractorRed);                         // frame, drawbar
+    const w = mesh(new THREE.CylinderGeometry(1.55, 1.55, 0.86, 20), M.tyre), hub = mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.9, 16), M.yellow); [w, hub].forEach(o => { o.rotation.z = Math.PI / 2; o.position.set(s * 2.72, 1.55, 10.55); g.add(o); });
+    add(bed, 0.12, 2.1, 12, M.trolley, s * 3.42, 1.1, -5.4); [0, 2.15].forEach(h => add(bed, 0.26, 0.16, 12.1, h ? M.yellow : M.tractorRed, s * 3.44, h, -5.4));
+    for (let i = 0; i <= 8; i++) add(bed, 0.17, 2.1, 0.17, M.yellow, s * 3.51, 1.1, 0.5 - i * 1.475);
+  });
+  add(g, 5.2, 0.26, 0.26, M.steelDark, 0, 1.55, 10.55); strut(g, [0, -5.6, 2.9], [0, -15 + 8 * Math.cos(tip), 3.4 + 8 * Math.sin(tip)], 0.35, M.steelDark, true);   // axle, tipping ram
+  add(bed, 6.84, 0.16, 12, M.steelDark, 0, 0, -5.4); add(bed, 6.84, 2.1, 0.12, M.trolley, 0, 1.1, -11.4); add(bed, 7, 0.16, 0.26, M.yellow, 0, 2.15, -11.4);
+  add(bed, 6.6, 1.3, 7.5, M.paddy, 0, 0.7, -3.2);                                       // what is left of the load has slid to the back
+}
+export function waterTank(parent, x, y, roofH, color = 0x1e1f22, o = {}) {
+  if (MISSING.has('watertank')) return _old_waterTank(parent, x, y, roofH, color);
+  return place(parent, 'watertank', x, y, roofH, { variant: color === 0x1e1f22 ? 'black' : 'white', ...o });
+}
+export function acUnit(parent, x, y, roofH, o = {}) {
+  if (MISSING.has('acunit')) return _old_acUnit(parent, x, y, roofH);
+  return place(parent, 'acunit', x, y, roofH, o);
+}
+// trees: list of [x, y, scale, kind] kind 0 = round (shisham / neem), 1 = tall (eucalyptus). As tall as the old shapes were
+export function trees(parent, list, seed = 9) {
+  const gone = ([, , , kind]) => MISSING.has(kind === 1 ? 'eucalyptus' : 'shisham'), old = list.filter(gone); if (old.length) _old_trees(parent, old, seed);   // only the kind that did not load
+  const r = rng(seed), c = new THREE.Color();
+  list.forEach(([x, y, size = 1, kind = 0]) => {
+    if (gone([x, y, size, kind])) { r(); r(); r(); r(); if (kind !== 1) r(); return; }     // same draws, so nothing else moves
+    const sc = size * (0.8 + r() * 0.4), tall = kind === 1, jig = (k) => 0.92 + spot(x, y, k) * 0.16;
+    c.setHSL(0.24 + r() * 0.06, 0.38 + r() * 0.15, 0.84 + r() * 0.12); if (!tall) r();         // the old draws in the old order, so nothing else moves; the colour only tints the leaves
+    const w = jig(1) * (tall ? 1.2 : 1);
+    place(parent, tall ? 'eucalyptus' : 'shisham', x, y, 0, { variant: tall ? 'tall' : size < 0.6 ? 'young' : 'mature', seed: 1 + Math.floor(spot(x, y) * 3), heading: spot(x, y, 2) * Math.PI * 2, height: (tall ? 29.3 : 23) * sc * jig(3), scale: [w, 1, w], tint: c.getHex() });
+  });
+}
+
+// ---------- old block shapes (fallback when a model does not load; removed at the end) ----------
+function _old_truck(parent, x, y, heading = 0, load = false) {
   const g = new THREE.Group();
   const add = (w, h, d, m, px, py, pz) => { const o = mesh(m === M.truckArt ? new THREE.BoxGeometry(w, h, d) : worldBox(w, h, d), m); o.position.set(px, py, pz); g.add(o); return o; };
   add(7.5, 1.2, 30, M.steelDark, 0, 2.6, 0);                // chassis
@@ -576,7 +818,7 @@ export function truck(parent, x, y, heading = 0, load = false) {
   [-11, 4, 9].forEach(z => [-3.6, 3.6].forEach(xx => { const t = mesh(wg, M.tyre); t.position.set(xx, 1.6, z); g.add(t); }));
   g.position.copy(P(x, y, 0)); g.rotation.y = heading; parent.add(g); return g;
 }
-export function car(parent, x, y, heading = 0, color = 0xdedede) {
+function _old_car(parent, x, y, heading = 0, color = 0xdedede) {
   const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color, metalness: 0.5, roughness: 0.35 });
   const b = mesh(worldBox(6, 2.4, 14.5), m); b.position.y = 2; g.add(b);
   const c = mesh(worldBox(5.4, 1.8, 7.5), M.glass); c.position.set(0, 4, 0.5); g.add(c);
@@ -670,13 +912,13 @@ export function elevator(parent, x, y, h, o = {}) {
   return h + 3.6;
 }
 // simple person for scale (≈5.9 ft)
-export function person(parent, x, y, z = 0, cloth = M.kurta, rake = false) {
+function _old_person(parent, x, y, z = 0, cloth = M.kurta, rake = false) {
   const b = mesh(new THREE.CapsuleGeometry(0.75, 3.4, 4, 10), cloth); b.position.copy(P(x, y, z + 0.75 + 1.7 + 0.4)); parent.add(b);
   const hd = mesh(new THREE.SphereGeometry(0.42, 12, 8), M.skin); hd.position.copy(P(x, y, z + 5.45)); parent.add(hd);
   if (rake) { strut(parent, [x + 0.6, y, z + 3.8], [x + 4.5, y + 1.5, z + 0.2], 0.12, M.wood); strut(parent, [x + 4.5, y + 0.2, z + 0.2], [x + 4.5, y + 2.8, z + 0.2], 0.25, M.wood); }
 }
 // tractor (Massey-240 style) with optional tipping trolley; heading as for truck()
-export function tractor(parent, x, y, heading = 0, trolley = true, tip = 0) {
+function _old_tractor(parent, x, y, heading = 0, trolley = true, tip = 0) {
   const g = new THREE.Group();
   const add = (w, h, d, m, px, py, pz) => { const o = mesh(worldBox(w, h, d), m); o.position.set(px, py, pz); g.add(o); return o; };
   add(2.6, 2.2, 5.5, M.tractorRed, 0, 3.6, -3.5);                     // bonnet
@@ -700,16 +942,51 @@ export function tractor(parent, x, y, heading = 0, trolley = true, tip = 0) {
   g.position.copy(P(x, y, 0)); g.rotation.y = heading; parent.add(g); return g;
 }
 function cylAt(g, r, h, m, x, y, z) { const o = mesh(new THREE.CylinderGeometry(r, r, h, 8), m); o.position.set(x, y, z); g.add(o); }
-// merge static meshes by material (fewer draw calls); keeps cut-away flag separate
-export function mergeByMaterial(group) {
-  // tagged sub-groups (own click target) are merged on their own first
-  const subs = []; group.traverse(o => { if (o !== group && o.isGroup && o.userData.info) subs.push(o); });
-  const inSub = (o) => { for (let p = o.parent; p && p !== group; p = p.parent) if (p.userData.info) return true; return false; };
-  subs.filter(sg => !inSub(sg)).forEach(sg => mergeByMaterial(sg));
+// what is shown, hidden or clicked on its own: such a group is merged on its own and never into the one around it
+const UNIT_FLAGS = ['info', 'back', 'backOff', 'superOff', 'option', 'optionOff', 'fronts', 'frontOrig', 'frontVar', 'mills', 'hw', 'superOnly', 'extOnly', 'ultraOff', 'ultraOnly', 'dx'];
+const isUnit = (o) => UNIT_FLAGS.some(k => o.userData[k] !== undefined && o.userData[k] !== false);
+// ledges, sills and downpipes (userData.trim = the box to keep clear, in their own frame) that would run through something else in the group are taken out
+function giveWay(group) {
+  group.updateWorldMatrix(true, true);
+  const trims = [], b = new THREE.Box3(), v = [0, 1, 2].map(() => new THREE.Vector3()), tri = new THREE.Triangle();
+  group.traverse(o => { if (o.userData.trim) trims.push({ o, w: o.userData.trim.clone().applyMatrix4(o.matrixWorld), inv: o.matrixWorld.clone().invert() }); });
+  if (trims.length) group.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.userData.trim || o.renderOrder) return;
+    const g = o.geometry, p = g.attributes.position, ix = g.index; if (!g.boundingBox) g.computeBoundingBox();
+    b.copy(g.boundingBox).applyMatrix4(o.matrixWorld); const near = trims.filter(t => !t.hit && t.w.intersectsBox(b)); if (!near.length) return;
+    for (let i = 0, n = ix ? ix.count : p.count; i < n; i += 3) {
+      v.forEach((q, j) => q.fromBufferAttribute(p, ix ? ix.getX(i + j) : i + j).applyMatrix4(o.matrixWorld)); b.setFromPoints(v);
+      for (const t of near) if (!t.hit && t.w.intersectsBox(b)) { tri.a.copy(v[0]).applyMatrix4(t.inv); tri.b.copy(v[1]).applyMatrix4(t.inv); tri.c.copy(v[2]).applyMatrix4(t.inv); t.hit = t.o.userData.trim.intersectsTriangle(tri); }
+    }
+  });
+  trims.forEach(t => { if (t.hit) t.o.parent.remove(t.o); });
+}
+// In the last merge all plain paints (solid, no picture) become one material: a small colour table with one cell per paint and its roughness and
+// metalness, and the mesh points at its cell. So steel, trims, white paint, furniture … of one building are one draw
+const PAINT = { K: 16, cells: new Map(), mat: null }; let last = false;
+function paint(m, g) {
+  if (!m.isMeshStandardMaterial || m.map || m.normalMap || m.roughnessMap || m.transparent || m.side || m.alphaTest || m.vertexColors || m.flatShading || m.polygonOffset || m.emissive.getHex() || Object.hasOwn(m, 'onBeforeCompile')) return m;
+  const { K, cells } = PAINT, c = m.color.getHex(), key = [c, m.roughness, m.metalness].join();
+  if (!PAINT.mat) {
+    const t = () => { const q = new THREE.DataTexture(new Uint8Array(K * K * 4).fill(255), K, K); q.needsUpdate = true; return q; }, map = t(), rm = t(); map.colorSpace = THREE.SRGBColorSpace;
+    PAINT.mat = new THREE.MeshStandardMaterial({ name: 'paint', map, roughnessMap: rm, metalnessMap: rm, roughness: 1, metalness: 1 });
+  }
+  if (!cells.has(key)) { if (cells.size === K * K) return m; const i = cells.size * 4; cells.set(key, cells.size); PAINT.mat.map.image.data.set([c >> 16, c >> 8 & 255, c & 255], i); PAINT.mat.roughnessMap.image.data.set([255, Math.round(m.roughness * 255), Math.round(m.metalness * 255)], i); }
+  const i = cells.get(key), uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, (i % K + 0.5) / K, (Math.floor(i / K) + 0.5) / K);
+  return PAINT.mat;
+}
+// merge static meshes by material (fewer draw calls); keeps cut-away flag separate. Areas call it on their own groups, main.js once on the whole scene
+export function mergeByMaterial(group, inner = false) {
+  if (group.isScene) last = true;
+  if (!inner) giveWay(group);
+  // sub-groups with a flag or click target of their own are merged on their own first
+  const subs = []; group.traverse(o => { if (o !== group && o.isGroup && isUnit(o)) subs.push(o); });
+  const inSub = (o) => { for (let p = o.parent; p && p !== group; p = p.parent) if (isUnit(p)) return true; return false; };
+  subs.filter(sg => !inSub(sg)).forEach(sg => mergeByMaterial(sg, true));
   group.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), buckets = new Map(), done = [];
   group.traverse(o => {
-    if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || o.userData.keep || o.children.length || inSub(o)) return;
+    if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || o.userData.keep || o.renderOrder > 0 || o.children.length || (group.isScene && (isUnit(o) || FREE.includes(o))) || inSub(o)) return;
     let g = o.geometry.clone(); if (g.index) g = g.toNonIndexed();
     Object.keys(g.attributes).forEach(k => { if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); });
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
@@ -720,16 +997,16 @@ export function mergeByMaterial(group) {
     let dx = o.userData.dx || '';                                                         // v61: Ultra drying-floor option ('on' / 'off')
     for (let p = o.parent; p && p !== group.parent && !dx; p = p.parent) dx = p.userData.dx || '';
     for (let p = o.parent; p && p !== group.parent; p = p.parent) { cut = cut || !!p.userData.cut; upper = upper || !!p.userData.upper; upper2 = upper2 || !!p.userData.upper2; sup = sup || !!p.userData.superOnly; ext = ext || !!p.userData.extOnly; uoff = uoff || !!p.userData.ultraOff; uon = uon || !!p.userData.ultraOnly; }
-    const key = o.material.uuid + (o.castShadow ? 'c' : 'n') + (cut ? 'x' : '') + (upper ? 'u' : '') + (upper2 ? '2' : '') + (sup ? 's' : '') + (ext ? 'e' : '') + (uoff ? 'o' : '') + (uon ? 'U' : '') + (dx ? 'd' + dx : '');
-    if (!buckets.has(key)) buckets.set(key, { mat: o.material, cast: o.castShadow, cut, upper, upper2, sup, ext, uoff, uon, dx, geos: [] });
+    const mat = last ? paint(o.material, g) : o.material, key = mat.uuid + (o.castShadow ? 'c' : 'n') + (cut ? 'x' : '') + (upper ? 'u' : '') + (upper2 ? '2' : '') + (sup ? 's' : '') + (ext ? 'e' : '') + (uoff ? 'o' : '') + (uon ? 'U' : '') + (dx ? 'd' + dx : '');
+    if (!buckets.has(key)) buckets.set(key, { mat, cast: o.castShadow, cut, upper, upper2, sup, ext, uoff, uon, dx, geos: [] });
     buckets.get(key).geos.push(g); done.push(o);
   });
   done.forEach(o => o.parent.remove(o));
   for (const b of buckets.values()) {
-    const m = new THREE.Mesh(mergeGeometries(b.geos), b.mat); m.castShadow = b.cast; m.receiveShadow = true; m.userData.cut = b.cut; if (b.dx) m.userData.dx = b.dx; m.userData.upper = b.upper; m.userData.upper2 = b.upper2; if (b.sup) m.userData.superOnly = true; if (b.ext) m.userData.extOnly = true; if (b.uoff) m.userData.ultraOff = true; if (b.uon) m.userData.ultraOnly = true; group.add(m);
+    const m = new THREE.Mesh(mergeGeometries(b.geos), b.mat); m.castShadow = b.cast; m.receiveShadow = true; if (b.mat === M.decal) m.renderOrder = -1; m.userData.cut = b.cut; if (b.dx) m.userData.dx = b.dx; m.userData.upper = b.upper; m.userData.upper2 = b.upper2; if (b.sup) m.userData.superOnly = true; if (b.ext) m.userData.extOnly = true; if (b.uoff) m.userData.ultraOff = true; if (b.uon) m.userData.ultraOnly = true; group.add(m);
   }
   const empties = []; group.traverse(o => { if (o !== group && o.isGroup && o.children.length === 0) empties.push(o); });
-  empties.forEach(o => o.parent.remove(o));
+  empties.forEach(o => o.parent.remove(o)); if (group.isScene) last = false;
   return group;
 }
 
@@ -751,8 +1028,17 @@ export function table(parent, x1, y1, x2, y2, z, seats = true) {
   if (along) for (let x = x1 + 1.5; x < x2 - 0.5; x += 2.6) [y1 - 1.1, y2 + 1.1].forEach(y => box(parent, x - .7, y - .7, x + .7, y + .7, 1.6, M.cushion, z));
   else for (let y = y1 + 1.5; y < y2 - 0.5; y += 2.6) [x1 - 1.1, x2 + 1.1].forEach(x => box(parent, x - .7, y - .7, x + .7, y + .7, 1.6, M.cushion, z));
 }
-export function sofa(parent, x1, y1, x2, y2, z) { box(parent, x1, y1, x2, y2, 1.5, M.cushion, z); }
-export function bed(parent, x1, y1, x2, y2, z) { box(parent, x1, y1, x2, y2, 1.4, M.wood, z); box(parent, x1 + .2, y1 + .2, x2 - .2, y2 - .2, 0.6, M.bedding, z + 1.4); }
+// back: the side it leans on, 'N' 'S' 'E' 'W'. Seat cushions on a dark base, arms at the ends
+export function sofa(parent, x1, y1, x2, y2, z, back = 'S') {
+  const along = back === 'N' || back === 'S', L = along ? x2 - x1 : y2 - y1, n = Math.max(1, Math.round((L - 1.4) / 2.6)), w = (L - 1.4) / n, at = (a, b, c, d) => back === 'S' ? [x1 + a, y1 + c, x1 + b, y1 + d] : back === 'N' ? [x1 + a, y2 - d, x1 + b, y2 - c] : back === 'W' ? [x1 + c, y1 + a, x1 + d, y1 + b] : [x2 - d, y1 + a, x2 - c, y1 + b], D = along ? y2 - y1 : x2 - x1;
+  box(parent, ...at(.2, L - .2, .2, D - .2), 0.6, M.darkMetal, z); box(parent, ...at(0, L, 0, .7), 2.3, M.cushion, z + .5); [0, L - .7].forEach(a => box(parent, ...at(a, a + .7, 0, D), 1.7, M.cushion, z + .4));
+  for (let i = 0; i < n; i++) box(parent, ...at(.75 + i * w, .65 + (i + 1) * w, .7, D - .05), 0.8, M.cushion, z + .7);
+}
+export function bed(parent, x1, y1, x2, y2, z, head = 'S') {
+  const [h, p] = head === 'S' ? [y1, 1] : [y2, -1], m = (x1 + x2) / 2, Y = (a, b) => p > 0 ? [h + a, h + b] : [h - b, h - a], row = (a, b, c, d, hh, mat, zz) => { const [q, r] = Y(c, d); box(parent, a, q, b, r, hh, mat, zz); };
+  row(x1, x2, 0, .4, 3.6, M.wood, z); row(x1, x2, .4, y2 - y1, .9, M.wood, z + .3); row(x1 + .15, x2 - .15, .4, y2 - y1 - .15, .8, M.whitePaint, z + 1.2); row(x1 + .05, x2 - .05, 2.6, y2 - y1 - .05, .75, M.bedding, z + 1.35);
+  [[x1 + .5, m - .25], [m + .25, x2 - .5]].forEach(([a, b]) => row(a, b, .6, 2.1, .4, M.bedding, z + 2));
+}
 export function counter(parent, x1, y1, x2, y2, z, h = 3, mat = M.labBench) { box(parent, x1, y1, x2, y2, h, mat, z); }
 
 // solar panel array (one box, UVs in feet); rotX tilts the south edge down, rotZ follows a roof slope
@@ -783,6 +1069,13 @@ export function solarArray(parent, cx, cy, z, len, depth, rotX = 0, rotZ = 0) {
   const o = new THREE.Mesh(g, M.solar); o.position.copy(P(cx, cy, z)); o.rotation.set(rotX, 0, rotZ); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o;
 }
 
+// rows of panels low over a flat roof (one big tilted sheet would sink into it). roof = its height
+export function solarRows(parent, x1, y1, x2, y2, roof) {
+  const n = Math.max(1, Math.round((y2 - y1) / 12)), p = (y2 - y1) / n; for (let i = 0; i < n; i++) solarArray(parent, (x1 + x2) / 2, y1 + (i + .5) * p, roof + 0.5 + p * .075, x2 - x1, p * .75, 0.2, 0);
+}
+// what lies on a flat canopy, seen from above: ribbed sheets inside a dark gutter
+export function canopyTop(parent, x1, y1, x2, y2, z) { box(parent, x1 + .5, y1 + .5, x2 - .5, y2 - .5, 0.06, M.steelDark, z, false); box(parent, x1 + 1.3, y1 + 1.3, x2 - 1.3, y2 - 1.3, 0.16, M.roof, z, false); }
+
 // instanced plants: list of [x, y, z, sx, sy, sz, hexColor]; shape: 'ball' | 'cone' | 'box'
 export function plants(parent, list, shape = 'ball') {
   if (!list.length) return;
@@ -794,18 +1087,42 @@ export function plants(parent, list, shape = 'ball') {
   im.castShadow = true; im.receiveShadow = true; parent.add(im); return im;
 }
 
+// a named crop on four rows, L ft long: a tile of the catalogue, its height and tint, and what tells the crop apart (fruit, heads, thin leaves) as small shapes.
+// [tile, height, tint, [shape, colour, how many per row and 10 ft, height over the ground, across, high, off the row]]
+const CROPS = {
+  cabbage: ['cabbage', 1], tomato: ['tomato', 1], okra: ['okra', 1], beans: ['okra', 1.25, 0xe2f0c4, ['cone', '#a9bf62', 9, 2.4, .07, .9, .55]],
+  cauliflower: ['cabbage', .9, 0xe4efda, ['ball', '#ece2bd', 6, 1, .31, .25, .04]], lettuce: ['cabbage', .62, 0xe2ff9a],
+  spinach: ['seedlings', 1.15, 0xa9c98e], coriander: ['seedlings', .9, 0xd8f58e], mint: ['seedlings', .75, 0x9fdcae], methi: ['seedlings', 1, 0xc6dc9a, ['ball', '#eef0d2', 9, 1.2, .07, .07, .2]],
+  saag: ['seedlings', 1.9, 0xa4cc86, ['ball', '#f0cf34', 14, 1.7, .1, .08, .25]], ginger: ['seedlings', 2.5, 0xd0e58a], turmeric: ['seedlings', 2.1, 0xb4de90, ['ball', '#f2efe0', 5, 1.3, .14, .22, .1]],
+  carrot: ['seedlings', .95, 0xc2ee8a, ['cone', '#e8842c', 12, .5, .1, .16, .05]], onion: ['', 1, 0, ['cone', '#7fa866', 22, .5, .07, 1.15, .16], ['ball', '#b5688a', 11, .56, .13, .1, .05]],
+  chilli: ['tomato', .5, 0xdaf0c0, ['cone', '#c9281c', 16, 1.1, .07, .42, .5]], aubergine: ['okra', .62, 0xcfdcc8, ['ball', '#4b2560', 9, 1.3, .15, .27, .5]], capsicum: ['tomato', .6, 0xe0f5c8, ['ball', '#d9a21c', 8, 1.2, .19, .21, .5], ['ball', '#4f9a35', 5, 1, .19, .21, .5]],
+  cucumber: ['okra', .75, 0xd8f0c0, ['ball', '#6fa84a', 9, 1.3, .11, .42, .5]], strawberry: ['seedlings', .8, 0xa8d08a, ['ball', '#d42f34', 18, .82, .1, .12, .3]],
+};
+// (x, y): the middle; k: how much the rows are spread (1 = 2.5 ft apart); flat: rows run east-west; fruit collects the small shapes of many calls for fruits()
+export function crop(parent, name, x, y, z, L, fruit, { k = 1, up = 1, flat = false, turn = 0, rows = [-3.75, -1.25, 1.25, 3.75], seed = 1 } = {}) {
+  const [tile, h, tint, ...more] = CROPS[name];
+  // the height stretches the soil too: its ridges stay level with the beds
+  if (tile) place(parent, 'vegetables', x, y, z + Math.min(.2, .52 * (1 - h * up)), { variant: tile, seed: 1, heading: (flat ? Math.PI / 2 : 0) + turn * Math.PI, scale: [k, h * up, L / 10], ...(tint && { tint }) });
+  more.forEach(([shape, col, per, at, w, high, off], j) => rows.forEach((r, i) => { const n = Math.round(per * L / 10); for (let q = 0; q < n; q++) {
+    const a = ((q + .5) / n - .5) * L, s = spot(x + q, y + i * 7 + j, seed) - .5, t = spot(x + i * 3, y + q, seed + 5) - .5, u = r * k + s * 2 * off, zz = z + .12 + (at - .12) * up * (1 + t * .5);
+    fruit[shape].push([flat ? x + a + t * .4 : x + u, flat ? y + u : y + a + t * .4, zz, w, high, w, col]);
+  } }));
+}
+export const fruits = () => ({ ball: [], cone: [] });
+export const pick = (parent, f) => { plants(parent, f.ball, 'ball'); plants(parent, f.cone, 'cone'); };
+
 // rooftop water tank on a small steel stand (typical Punjab roof)
-export function waterTank(parent, x, y, roofH, color = 0x1e1f22) {
+function _old_waterTank(parent, x, y, roofH, color = 0x1e1f22) {
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
   box(parent, x - 2.6, y - 2.6, x + 2.6, y + 2.6, 0.4, M.steelDark, roofH + 2);
   [[-2.3, -2.3], [2.3, -2.3], [-2.3, 2.3], [2.3, 2.3]].forEach(([a, b]) => box(parent, x + a - .15, y + b - .15, x + a + .15, y + b + .15, 2, M.steelDark, roofH));
   const t = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 4.6, 18), m); t.position.copy(P(x, y, roofH + 4.7)); t.castShadow = true; parent.add(t);
   const lid = new THREE.Mesh(new THREE.SphereGeometry(2.3, 18, 6, 0, Math.PI * 2, 0, Math.PI / 2), m); lid.scale.y = 0.35; lid.position.copy(P(x, y, roofH + 7)); parent.add(lid);
 }
-export function acUnit(parent, x, y, roofH) { box(parent, x - 1.6, y - 0.7, x + 1.6, y + 0.7, 2.2, M.whitePaint, roofH); }
+function _old_acUnit(parent, x, y, roofH) { box(parent, x - 1.6, y - 0.7, x + 1.6, y + 0.7, 2.2, M.whitePaint, roofH); }
 
 // instanced trees: list of [x, y, scale, kind] kind 0 = round (shisham/neem), 1 = tall (eucalyptus), 2 = palm-ish small
-export function trees(parent, list, seed = 9) {
+function _old_trees(parent, list, seed = 9) {
   const r = rng(seed), n = list.length;
   const trunkG = new THREE.CylinderGeometry(0.6, 0.9, 1, 6); trunkG.translate(0, 0.5, 0);
   const roundG = new THREE.IcosahedronGeometry(1, 1), tallG = new THREE.ConeGeometry(1, 1, 7);
@@ -818,7 +1135,7 @@ export function trees(parent, list, seed = 9) {
     sc *= 0.8 + r() * 0.4;
     const th = kind === 1 ? 26 * sc : 9 * sc;
     m.compose(p.set(x, 0, -y), q.identity(), s.set(sc, th, sc)); trunks.setMatrixAt(i, m);
-    c.setHSL(0.24 + r() * 0.06, 0.38 + r() * 0.15, 0.27 + r() * 0.08);
+    c.setHSL(0.24 + r() * 0.06, 0.3 + r() * 0.12, 0.13 + r() * 0.05);
     if (kind === 1) { m.compose(p.set(x, th * 0.55, -y), q, s.set(5 * sc, 30 * sc, 5 * sc)); talls.setMatrixAt(ti, m); talls.setColorAt(ti++, c); }
     else { m.compose(p.set(x, th + 6 * sc, -y), q.setFromEuler(new THREE.Euler(0, r() * 6, 0)), s.set(11 * sc, 8 * sc, 11 * sc)); rounds.setMatrixAt(ri, m); rounds.setColorAt(ri++, c); }
   });
