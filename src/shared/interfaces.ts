@@ -59,7 +59,8 @@ export interface Project {
   techTags: string[];
   links?: { label: string; href: string }[];
   isFeatured?: boolean;
-  artImageUrl?: string;
+  /** 16:10 screenshot of the live product; cards without one stay text-only. */
+  imageUrl?: string;
   logoUrl?: string;
 }
 

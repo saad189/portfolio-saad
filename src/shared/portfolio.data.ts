@@ -81,7 +81,7 @@ export const PROJECTS: Project[] = [
     techTags: ['React Native', 'Expo', 'NestJS', 'PostgreSQL', 'pgvector', 'Redis', 'AWS Cognito', 'Angular'],
     links: [{ label: 'Waitlist ↗', href: 'https://worthygoals.web.app' }],
     isFeatured: true,
-    artImageUrl: 'assets/worthygoals-logo.png',
+    imageUrl: 'assets/projects/worthy-goals.webp',
     logoUrl: 'assets/worthygoals-logo.png'
   },
   {
@@ -90,7 +90,33 @@ export const PROJECTS: Project[] = [
     tag: 'Enterprise',
     tagVariant: 'accent',
     stats: ['Multi-Tenant SaaS', 'Row-Level Security', 'Pilot-Ready'],
-    techTags: ['Angular', 'NestJS', 'PostgreSQL', 'Nx', 'TypeScript', 'Docker', 'Caddy', 'Cloudflare Tunnel']
+    techTags: ['Angular', 'NestJS', 'PostgreSQL', 'Nx', 'TypeScript', 'Docker', 'Caddy', 'Cloudflare Tunnel'],
+    links: [{ label: 'Live Site ↗', href: 'https://mill-manager.com' }],
+    isFeatured: true,
+    imageUrl: 'assets/projects/mill-manager.webp'
+  },
+  {
+    title: 'BiteNest — Calorie & Macro Tracker',
+    description: 'An offline-first calorie, macro and weight tracker built around a weaver bird whose nest gains a band for every day you log. Turns your weight into daily targets using the Mifflin-St Jeor equation, then reports on your week in plain English. No account and no ads: food and weight logs stay in a private database on the phone. Android launch in preparation.',
+    tag: 'Mobile App',
+    tagVariant: 'accent',
+    stats: ['Offline-First', 'No Account, No Ads', 'Coming to Android'],
+    techTags: ['React Native', 'Expo', 'TypeScript', 'SQLite', 'Angular'],
+    links: [{ label: 'Live Site ↗', href: 'https://bitenest-app.web.app' }],
+    imageUrl: 'assets/projects/bitenest.webp'
+  },
+  {
+    title: 'SnE AR — Cards That Come Alive',
+    description: 'Collectible cards paired with an augmented-reality app: point the phone at a card and its planet rises out of it in 3D, ready to turn, zoom and look inside. The first set covers the Solar System in ten cards, free to download and print. One shared data file drives the app, the card artwork and the website. The app is in testing.',
+    tag: 'Augmented Reality',
+    tagVariant: 'accent',
+    stats: ['10 Printable Cards', 'iOS + Android', 'App in Testing'],
+    techTags: ['Unity 6', 'C#', 'AR Foundation', 'Python', 'Firebase Hosting'],
+    links: [
+      { label: 'Live Site ↗', href: 'https://sne-ar.web.app' },
+      { label: 'See the Cards ↗', href: 'https://sne-ar.web.app/cards/' }
+    ],
+    imageUrl: 'assets/projects/sne-ar.webp'
   },
   {
     title: 'VisionMedia — SnE Organization Website',
@@ -103,15 +129,8 @@ export const PROJECTS: Project[] = [
       { label: 'Live Site ↗', href: 'https://snevisionmedia.com' },
       { label: 'Admin ↗', href: 'https://snevisionmedia.com/admin/login' }
     ],
-    logoUrl: 'assets/logos/snevisionmedia.png'
-  },
-  {
-    title: 'Lab Booking App — Enhanced Accessibility',
-    description: 'Built a digital lab scheduling system for an institution previously relying on error-prone manual processes, eliminating booking conflicts and double-bookings. Instructors gain full visibility and control over lab usage through a dedicated management interface. Designed with accessibility at its core — tailored for users with visual impairments, filling a gap left by existing market solutions.',
-    tag: 'Accessibility',
-    tagVariant: 'accent',
-    stats: ['Instructor Control Panel', 'Visual Impairment Support', 'Zero Conflicts'],
-    techTags: ['Angular', 'ASP.NET Core', 'C#', 'MySQL', 'TypeScript']
+    logoUrl: 'assets/logos/snevisionmedia.png',
+    imageUrl: 'assets/projects/vision-media.webp'
   },
   {
     title: 'Scientists & Engineers Platform',
@@ -123,7 +142,15 @@ export const PROJECTS: Project[] = [
     links: [
       { label: 'Live Site ↗', href: 'https://scientistsandengineers.web.app' }
     ],
-  //  logoUrl: 'assets/logos/sne-platform.png'
+    imageUrl: 'assets/projects/scientists-engineers.webp'
+  },
+  {
+    title: 'Lab Booking App — Enhanced Accessibility',
+    description: 'Built a digital lab scheduling system for an institution previously relying on error-prone manual processes, eliminating booking conflicts and double-bookings. Instructors gain full visibility and control over lab usage through a dedicated management interface. Designed with accessibility at its core — tailored for users with visual impairments, filling a gap left by existing market solutions.',
+    tag: 'Accessibility',
+    tagVariant: 'accent',
+    stats: ['Instructor Control Panel', 'Visual Impairment Support', 'Zero Conflicts'],
+    techTags: ['Angular', 'ASP.NET Core', 'C#', 'MySQL', 'TypeScript']
   }
 ];
 
