@@ -9,8 +9,8 @@
 // two-way gate). Each mosque keeps a gate in the back wall onto the front drive, so the mill's staff can use it.
 // Coordinates: plan (x, y) as everywhere; road frame (t, d) = ft along the frontage from x 0 · ft in from the frontage line.
 import * as THREE from 'three';
-import { M, P, box, slab, segBox, cyl, block, floorsBlock, partition, label, tag, car, truck, person, trees, waterTank, acUnit, solarArray, shutter, mergeByMaterial } from '../lib.js';
-import { VM, textSign } from './variants.js';
+import { M, P, box, slab, segBox, cyl, block, floorsBlock, partition, label, tag, car, truck, trees, waterTank, acUnit, solarArray, shutter, mergeByMaterial, place, roadArrow, decal, basin, solarRows, canopyTop } from '../lib.js';
+import { VM, textSign, shopRow } from './variants.js';
 import { mosque } from './extended.js';
 import { wall } from './back.js';
 import { HWD } from './highway-data.js';
@@ -33,9 +33,7 @@ const HD = { N: 0, W: Math.PI / 2, S: Math.PI, E: -Math.PI / 2 };          // in
 function sign(parent, mat, w, h, x, y, z, rotY = Math.PI) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.copy(P(x, y, z)); m.rotation.y = rotY; m.userData.keep = true; parent.add(m); return m;
 }
-let _ag = null;
-const AG = () => _ag || (_ag = (() => { const g = new THREE.ShapeGeometry(new THREE.Shape([[-1.2, -4], [1.2, -4], [1.2, 0], [3, 0], [0, 4.5], [-3, 0], [-1.2, 0]].map(([a, b]) => new THREE.Vector2(a, b)))); g.rotateX(-Math.PI / 2); return g; })());
-function arrow(parent, x, y, dir, z = 0.3) { const a = new THREE.Mesh(AG(), M.whitePaint); a.position.copy(P(x, y, z)); a.rotation.y = HD[dir] ?? dir; parent.add(a); }
+const arrow = (g, x, y, dir, z = 0.3) => roadArrow(g, x, y, HD[dir] ?? dir, z);
 const COLS = [0xffffff, 0x2b2f36, 0x9aa3a8, 0x7a1f1f, 0x1f2a44, 0xd8d4cc, 0x111418, 0xb0b5ba, 0x2f6db0];
 
 // plan-aligned row of car bays (9 ft); nose = 'S' (cars face south, into the bay towards the building) or 'N'
@@ -54,7 +52,7 @@ function rPark(r, t1, t2, d1, d2, fill = [], w = 10) {
   fill.forEach((i, k) => { if (i < n) car(r, t1 + i * w + w / 2, -(d1 + d2) / 2, Math.PI, COLS[(i * 5 + k) % COLS.length]); });
   return n;
 }
-function lamp(g, x, y, h = 20) { cyl(g, x, y, 0.25, h, M.steel, 0.2, 8); box(g, x - 1.8, y - .35, x + 1.8, y + .35, 0.5, M.steelDark, h); }
+const lamp = (g, x, y, h = 20) => place(g, 'lamp', x, y, 0.22, { variant: 'double arm', height: h, heading: Math.PI / 2 });
 
 // ---------- pieces ----------
 function carCanopy(r, v, t1, t2, d1, d2, rowsD, islands, h = 18) {
@@ -62,31 +60,22 @@ function carCanopy(r, v, t1, t2, d1, d2, rowsD, islands, h = 18) {
     rb(r, a, d - 1.8, b, d + 1.8, 0.6, M.slab, 0.22); rb(r, a - 0.2, d - 1.8, a + 1.2, d + 1.8, 0.7, v.fuelYellow, 0.22);
     [a + 1.6, b - 1.6].forEach(t => rb(r, t - .7, d - .7, t + .7, d + .7, h, M.whitePaint, 0.8));                           // columns on the islands
     const n = b - a > 20 ? [a + 7, b - 7] : [(a + b) / 2];
-    n.forEach(t => { rb(r, t - 1.4, d - 0.8, t + 1.4, d + 0.8, 6, M.canopyWhite, 0.82); rb(r, t - 1.45, d - 0.85, t + 1.45, d + 0.85, 1.2, v.fuelGreen, 5.7); rb(r, t - 0.9, d - 0.9, t + 0.9, d - 0.85, 1, v.screen, 4); });
+    n.forEach(t => place(r, 'dispenser', t, -d, 0.82));
   }));
-  rb(r, t1, d1, t2, d2, 3, M.canopyWhite, h); rb(r, t1 + 2, d1 + 2, t2 - 2, d2 - 2, 0.15, v.led, h - 0.1);
+  rb(r, t1, d1, t2, d2, 3, M.canopyWhite, h); canopyTop(r, t1 + .7, -d2 + .7, t2 - .7, -d1 - .7, h + 3); rb(r, t1 + 2, d1 + 2, t2 - 2, d2 - 2, 0.15, v.led, h - 0.1);
   [[t1 - .3, d1 - .3, t2 + .3, d1 + 1.2], [t1 - .3, d2 - 1.2, t2 + .3, d2 + .3], [t1 - .3, d1, t1 + 1.2, d2], [t2 - 1.2, d1, t2 + .3, d2]].forEach(([a, b, c, d]) => rb(r, a, b, c, d, 3.3, v.fuelGreen, h - 0.05));
   sign(r, v.fascia, Math.min(80, t2 - t1 - 4), 3, (t1 + t2) / 2, -d1 + 0.4, h + 1.5);                       // v59: outside the green rim
   if (t2 - t1 > 90) sign(r, v.fascia, 80, 3, (t1 + t2) / 2, -d2 - 0.4, h + 1.5, 0);                      // v59: the big canopy has its fascia on the back too
-}
-function hsdCanopy(r, v, t1, t2, d1, d2, rowD, islands, h = 24) {
-  islands.forEach(([a, b]) => {
-    rb(r, a, rowD - 2, b, rowD + 2, 0.7, M.slab, 0.22); rb(r, a - 0.2, rowD - 2, a + 1.4, rowD + 2, 0.8, v.fuelYellow, 0.22);
-    [a + 1.8, b - 1.8].forEach(t => rb(r, t - .9, rowD - .9, t + .9, rowD + .9, h, M.whitePaint, 0.9));
-    const t = (a + b) / 2; rb(r, t - 1.6, rowD - 1.6, t + 1.6, rowD + 1.6, 7, M.canopyWhite, 0.9); rb(r, t - 1.65, rowD - 1.65, t + 1.65, rowD + 1.65, 1.4, v.fuelGreen, 6.5);
-  });
-  rb(r, t1, d1, t2, d2, 3.2, M.canopyWhite, h); rb(r, t1 + 2, d1 + 2, t2 - 2, d2 - 2, 0.15, v.led, h - 0.1);
-  rb(r, t1 - .2, d1 - .2, t2 + .2, d1 + .3, 3.4, v.fuelGreen, h - 0.1);
 }
 function pylon(r, v, t, d, plates = []) {
   rb(r, t - .8, d - .8, t + .8, d + .8, 6, M.stoneDark, 0.3);
   const pl = new THREE.Mesh(new THREE.BoxGeometry(7, 22, 1.2), [v.fuelGreen, v.fuelGreen, v.fuelGreen, v.fuelGreen, v.pylonPrice, v.pylonPrice]);
   pl.position.copy(P(t, -d, 17)); pl.castShadow = true; pl.userData.keep = true; r.add(pl);
-  plates.forEach((m, i) => sign(r, m, 9, 2.8, t, -d + 0.7, 4.6 - i * 3.1 + (plates.length > 1 ? 1.6 : 0)));
+  plates.forEach((m, i) => { const z = 4.6 - i * 3.1 + (plates.length > 1 ? 1.6 : 0); rb(r, t - 4.6, d - 1, t + 4.6, d - .8, 3, M.steelDark, z - 1.5); sign(r, m, 9, 2.8, t, -d + 1.03, z); });   // on a board in front of the pillar
 }
 function signPost(r, mats, t, d) {                                                         // shared sign for the non-pump designs
   rb(r, t - 3.5, d - .6, t + 3.5, d + .6, 24, M.stoneDark, 0.3);
-  mats.forEach((m, i) => sign(r, m, 12, 4, t, -d + 0.65, 20 - i * 5));
+  mats.forEach((m, i) => { rb(r, t - 6.2, d - .95, t + 6.2, d - .6, 4.4, M.steelDark, 17.8 - i * 5); sign(r, m, 12, 4, t, -d + 0.98, 20 - i * 5); });
 }
 function tanks(r, list) { list.forEach(([t, d]) => cyl(r, t, -d, 1.6, 0.12, M.steelDark, 0.23, 16)); }
 function mart(g, v, x1, y1, x2, y2) {
@@ -94,7 +83,7 @@ function mart(g, v, x1, y1, x2, y2) {
   box(g, x1 + 2, y2 - 0.2, x2 - 2, y2 + 0.3, 11, M.glass, 0.5); box(g, x1 - 0.5, y2, x2 + 0.5, y2 + 6, 0.5, v.fuelGreen, 13.4);
   [x1 + 1, x2 - 1].forEach(x => cyl(g, x, y2 + 5.6, 0.3, 13.4, M.steel, 0.2, 8));
   sign(g, v.martSign, Math.min(30, x2 - x1 - 8), 3.2, (x1 + x2) / 2, y2 + 0.4, 15.6); box(g, x2 - 2.6, y2, x2 - 1, y2 + 1.5, 7, M.darkMetal, 0.3);
-  waterTank(g, x1 + 5, y1 + 4, 15); acUnit(g, x1 + 16, y1 + 4, 15); acUnit(g, x1 + 24, y1 + 4, 15); solarArray(g, (x1 + x2) / 2 + 8, (y1 + y2) / 2, 15.2, Math.max(10, x2 - x1 - 24), y2 - y1 - 10, 0.2, 0);
+  waterTank(g, x1 + 5, y1 + 4, 15); acUnit(g, x1 + 16, y1 + 4, 15); acUnit(g, x1 + 24, y1 + 4, 15); { const w = Math.max(10, x2 - x1 - 24) / 2, m = (x1 + x2) / 2 + 8; solarRows(g, m - w, y1 + 7, m + w, y2 - 3, 15); }
 }
 // trade centre: G+2, shops on the ground + 1st floors (open gallery in front of the 1st floor shades the ground-floor fronts), offices on
 // the 2nd; a stair + lift core between the two halves (or at the east end if short)
@@ -104,20 +93,19 @@ function tradeCentre(g, v, x1, y1, x2, y2, core, arc = 8, o = {}) {
   const cut = (m, k) => { m.userData.cut = true; if (k) m.userData[k] = true; return m; };
   const spans = core ? [[x1, core[0]], [core[1], x2]] : [[x1, x2]];
   spans.forEach(([a, b]) => {
-    [0.3, FH + 0.6].forEach((z, f) => cut(box(g, a + 0.5, y2 - 0.25, b - 0.5, y2 + 0.25, f ? 7.6 : 8.6, v.shopFront, z), f ? 'upper' : null));
     for (let f = 2; f < NF; f++) cut(box(g, a + 0.5, y2 - 0.25, b - 0.5, y2 + 0.25, 7.2, v.marketUpper, f * FH + 0.6), 'upper2');
     const n = Math.max(1, Math.round((b - a) / 13)), w = (b - a) / n;
+    [0.3, FH + 0.6].forEach((z, f) => shopRow(g, a + 0.5, b - 0.5, y2, n, (core && a === x1 ? n : 0) + f * 7 + (Math.round(x2 - x1) % 5), z, f ? 6.5 : 8.6, f ? FH + 7.2 : 8.95, f ? 1.5 : 1.6).forEach(m => cut(m, f ? 'upper' : null)));
     for (let k = 1; k < n; k++) [0.6, FH + 0.6].forEach(z => partition(g, [a + k * w, y1 + 0.6], [a + k * w, y2 - 0.6], z, 9.5));
-    sign(g, v.shopSigns, b - a - 2, 1.6, (a + b) / 2, y2 + 0.4, 9.6); sign(g, v.shopSigns, b - a - 2, 1.5, (a + b) / 2, y2 + 0.4, FH + 7.9);
   });
   if (core) { block(g, { x1: core[0], y1: y1, x2: core[1], y2: y2 + arc }, 1, NF * FH + 4, M.stoneDark, { parapet: 0 }); box(g, core[0] + 1, y2 + arc - 0.1, core[1] - 1, y2 + arc + 0.2, 8, M.glass, 0.3); }
   slab(g, [[x1, y2], [x2, y2], [x2, y2 + arc], [x1, y2 + arc]], 0.28, M.slab, 0.22);
   box(g, x1, y2, x2, y2 + arc, 0.7, M.slab, FH - 0.1); box(g, x1, y2 + arc - 0.4, x2, y2 + arc, 3.2, M.glassRail, FH + 0.6);
   for (let x = x1 + 1; x <= x2 - 0.5; x += 13) cyl(g, x, y2 + arc - 0.7, 0.4, FH - 0.1, M.stoneDark, 0.3, 10);
-  const mid = core ? (core[0] + core[1]) / 2 : (x1 + x2) / 2;
-  if (!o.noSign) { box(g, mid - 18, y2 + 0.1, mid + 18, y2 + 0.5, 6, M.darkMetal, 3 * FH + 0.6); sign(g, v.marketSign, 34, 5, mid, y2 + 0.6, 3 * FH + 3.6); }
+  const [sa, sb] = spans[0], mid = (sa + sb) / 2, sw = Math.min(34, sb - sa - 3);                  // on the roof edge beside the stair tower, which stands further out
+  if (!o.noSign) { box(g, mid - sw / 2 - 1, y2 + 0.1, mid + sw / 2 + 1, y2 + 0.5, 6, M.darkMetal, 3 * FH + 0.6); sign(g, v.marketSign, sw, 5, mid, y2 + 0.6, 3 * FH + 3.6); }
   const rt = new THREE.Group(); rt.userData.cut = true; g.add(rt);
-  for (let x = x1 + 10; x < x2 - 6; x += 40) waterTank(rt, x, y1 + 5, NF * FH); solarArray(rt, (x1 + x2) / 2, (y1 + y2) / 2 + 2, NF * FH + 1.4, x2 - x1 - 16, y2 - y1 - 14, 0.2, 0);
+  for (let x = x1 + 10; x < x2 - 6; x += 40) waterTank(rt, x, y1 + 5, NF * FH); spans.forEach(([a, b]) => solarRows(rt, a + 4, y1 + 10, b - 4, y2 - 5, NF * FH));
 }
 // karahi house: G+1 in brick; the karahi line behind the glass front, main hall, family hall upstairs, roof terrace with umbrellas; in
 // front a raised platform with charpais and a live tandoor under a timber canopy
@@ -137,30 +125,18 @@ function karahiHouse(g, v, x1, y1, x2, y2, plat = 14) {
     const yp = y2 + plat;
     box(g, x1, y2, x2, yp, 0.9, M.stone, 0.22); box(g, x1, y2, x2, yp + 0.5, 0.45, M.timber, 10.6);
     for (let x = x1 + 0.7; x <= x2; x += Math.max(14, (x2 - x1) / Math.round((x2 - x1) / 18))) cyl(g, Math.min(x, x2 - 0.7), yp - 0.2, 0.35, 9.4, M.timber, 1.1, 8);
-    for (let x = x1 + 6; x < x2 - 14; x += 9) { box(g, x - 3, y2 + 3, x + 3, y2 + 6.6, 1.6, v.charpai, 1.1); box(g, x - 1.2, y2 + 7, x + 1.2, y2 + 7.9, 1.3, M.wood, 1.1); }
+    for (let x = x1 + 6; x < x2 - 14; x += 9) { place(g, 'charpai', x, y2 + 4.6, 1.12, { variant: 'plain' }); box(g, x - 1.2, y2 + 7.9, x + 1.2, y2 + 9.1, 1.7, M.wood, 1.1); }
     box(g, x2 - 9, y2 + 2.6, x2 - 3.5, y2 + 7.6, 3.4, M.brick, 1.1); cyl(g, x2 - 6.25, y2 + 5.1, 1.8, 0.5, M.stoneDark, 4.5, 12);    // tandoor
   }
   const rk = new THREE.Group(); rk.userData.cut = true; g.add(rk);
   waterTank(rk, x1 + 5, y1 + 5, 2 * FH); cyl(rk, x1 + 9, y2 - 6, 1.1, 6, M.steelDark, 2 * FH, 10);
   for (let x = x1 + 18; x < x2 - 6; x += 12) for (let y = y1 + 10; y < y2 - 4; y += 12) { cyl(rk, x, y, 1.4, 0.12, M.wood, 2 * FH + 2.8, 10); cyl(rk, x, y, 0.08, 6.5, M.steel, 2 * FH, 6); const u = new THREE.Mesh(new THREE.ConeGeometry(3, 1.2, 8), v.umbrella); u.position.copy(P(x, y, 2 * FH + 6.9)); rk.add(u); }
   const sx = (x1 + x2) / 2; box(g, sx - 13, y2 + 0.1, sx + 13, y2 + 0.8, 5.8, M.timber, 2 * FH + 0.4); sign(g, v.karahiSign, 25, 4, sx, y2 + 0.9, 2 * FH + 3.5);
-  if (plat > 0) { person(g, x1 + 10, y2 + 5, 1.1, M.kurta2); person(g, x2 - 8, y2 + 9, 1.1); person(g, sx, y2 + 11, 0.3, M.kurta3); }
-}
-function kidsPlay(g, v, x1, y1, x2, y2) {
-  slab(g, [[x1, y1], [x2, y1], [x2, y2], [x1, y2]], 0.3, M.grass, 0.22);
-  slab(g, [[x1 + 3, y1 + 3], [x2 - 3, y1 + 3], [x2 - 3, y2 - 3], [x1 + 3, y2 - 3]], 0.32, v.play, 0.22);
-  const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
-  box(g, cx - 4, cy + 2, cx + 2, cy + 8, 7, v.play2, 0.5); const s = box(g, cx + 2, cy + 3, cx + 10, cy + 6, 0.5, v.play, 3); s.rotation.z = 0.5;
-  [[x1 + 6, y1 + 6], [x1 + 6, y1 + 16]].forEach(([x, y]) => { box(g, x - .2, y - .2, x + .2, y + .2, 8, M.steel, 0.5); box(g, x - .2, y - .2, x + .2, y + 10.2, 0.4, M.steel, 8.3); });
-  box(g, x1, y1, x2, y1 + 0.4, 3, M.railBlue, 0.3); box(g, x1, y2 - 0.4, x2, y2, 3, M.railBlue, 0.3); box(g, x2 - 0.4, y1, x2, y2, 3, M.railBlue, 0.3);
-  person(g, cx - 3, cy - 4, 0.5, M.kurta2); person(g, cx + 4, cy - 6, 0.5);
-}
-function evBays(g, v, x1, y1, n) {                                                            // plan-aligned, nose south, chargers at the head
-  for (let i = 0; i < n; i++) { const x = x1 + i * 10; box(g, x - .15, y1, x + .15, y1 + 18, 0.05, M.whitePaint, 0.24, false); box(g, x + 4.1, y1 + 0.2, x + 5.9, y1 + 1.2, 6.5, M.whitePaint, 0.24); box(g, x + 4.3, y1 + 1.2, x + 5.7, y1 + 1.3, 2, v.screen, 4); }
-  box(g, x1 + n * 10 - .15, y1, x1 + n * 10 + .15, y1 + 18, 0.05, M.whitePaint, 0.24, false);
-  [[x1, y1 + 1], [x1 + n * 10, y1 + 1], [x1, y1 + 17], [x1 + n * 10, y1 + 17]].forEach(([x, y]) => box(g, x - .3, y - .3, x + .3, y + .3, 11, M.steel, 0.2));
-  solarArray(g, x1 + n * 5, y1 + 9, 11.4, n * 10 + 1, 19, 0.06, 0);
-  car(g, x1 + 5, y1 + 9.5, Math.PI, 0xffffff);
+  if (plat > 0) {                                                                           // two guests on their charpais, the tandoor man, one just arriving
+    [[6, 0], [7.6, 1], [24, 2]].forEach(([dx, i]) => place(g, 'man', x1 + dx, y2 + 5.7, 1.12, { variant: 'sitting', seed: i + 1 }));
+    place(g, 'worker', x2 - 6.2, y2 + 9.4, 1.12, { variant: 'standing', heading: Math.PI }); place(g, 'man', sx, y2 + 11, 1.12, { variant: 'walking', heading: Math.PI, seed: 2 });
+  }
+  [8, 26].forEach((dx, i) => place(g, 'worker', x1 + dx, y2 - 5.6, 0.8, { variant: 'standing', seed: i + 1, near: true }));   // cooks at the karahi line
 }
 
 // ======================= v57: pieces for the Gemini layouts =======================
@@ -168,11 +144,8 @@ let _S = null, LINE = null;                                                 // b
 const S2 = () => _S || (_S = {
   tyre: new THREE.MeshStandardMaterial({ map: textSign([['TYRE  ·  LUBE  ·  BATTERY', 64, 0.55]], '#1d2329', '#f2c230', 1024, 128, 'sans-serif'), roughness: 0.6 }),
   service: new THREE.MeshStandardMaterial({ map: textSign([['SERVICE  ·  OIL CHANGE', 64, 0.55]], '#0f7a4a', '#ffffff', 1024, 128, 'sans-serif'), roughness: 0.6 }),
-  palmLeaf: new THREE.MeshStandardMaterial({ color: 0x4f8a3a, roughness: 0.8, side: THREE.DoubleSide }),
-  palmTrunk: new THREE.MeshStandardMaterial({ color: 0x8a7458, roughness: 0.9 }),
   roofTile: new THREE.MeshStandardMaterial({ color: 0x9a5a3a, roughness: 0.8 }),
   blue: new THREE.MeshStandardMaterial({ color: 0x2f6db0, roughness: 0.6 }),
-  tank: new THREE.MeshStandardMaterial({ color: 0xe8e8e4, metalness: 0.4, roughness: 0.35 }),
 });
 // a child group with the building's front facing `face`: fn(group, w, l) builds it in local coords x −w/2…w/2, y −l/2…l/2, front at +l/2
 function faced(g, it, fn) {
@@ -198,13 +171,7 @@ function rParkN(r, t1, t2, d1, d2, nose = 'N', fill = [], w = 9) {
   fill.forEach((i, k) => { if (i < n) car(r, t1 + i * w + w / 2, -(d1 + d2) / 2, nose === 'N' ? 0 : Math.PI, COLS[(i * 5 + k) % COLS.length]); });
   return n;
 }
-function palm(g, x, y, s = 1) {
-  const h = 20 * s, T = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, h, 7), S2().palmTrunk); T.position.copy(P(x, y, h / 2)); T.castShadow = true; g.add(T);
-  for (let k = 0; k < 7; k++) {
-    const L = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 9 * s), S2().palmLeaf), a = k * 2 * Math.PI / 7;
-    L.geometry.translate(0, 4.5 * s, 0); L.position.copy(P(x, y, h)); L.rotation.set(-1.05, a, 0, 'YXZ'); L.castShadow = true; g.add(L);
-  }
-}
+const palm = (g, x, y, s = 1) => place(g, 'palm', x, y, 0.3, { variant: 'date palm', height: 22 * s, heading: x * 1.3 + y });
 function gazebo(g, x, y, s = 12) {
   const a = s / 2 - 0.6;
   [[-a, -a], [a, -a], [-a, a], [a, a]].forEach(([dx, dy]) => box(g, x + dx - .35, y + dy - .35, x + dx + .35, y + dy + .35, 8.5, M.timber, 0.3));
@@ -218,27 +185,20 @@ function pergola(g, x1, y1, x2, y2) {
   if (along) { for (let x = x1 + 1; x < x2 - 0.5; x += 2) box(g, x - .2, y1, x + .2, y2, 0.5, M.timber, 9.2); box(g, x1, y1 + .3, x2, y1 + .9, 0.8, M.timber, 8.6); box(g, x1, y2 - .9, x2, y2 - .3, 0.8, M.timber, 8.6); }
   else { for (let y = y1 + 1; y < y2 - 0.5; y += 2) box(g, x1, y - .2, x2, y + .2, 0.5, M.timber, 9.2); box(g, x1 + .3, y1, x1 + .9, y2, 0.8, M.timber, 8.6); box(g, x2 - .9, y1, x2 - .3, y2, 0.8, M.timber, 8.6); }
 }
-function fountain(g, x, y, r = 5) { cyl(g, x, y, r, 1.1, M.stone, 0.3, 24); cyl(g, x, y, r - 0.6, 0.2, M.water, 1.25, 24); cyl(g, x, y, 0.6, 3, M.stone, 0.3, 10); cyl(g, x, y, 1.4, 0.3, M.stone, 3.2, 12); }
+function fountain(g, x, y, r = 5) { basin(g, x, y, r, 1.4, M.stone, M.water, 0.3, 24); cyl(g, x, y, 0.6, 3, M.stone, 0.3, 10); cyl(g, x, y, 1.4, 0.3, M.stone, 3.2, 12); }
 function tablesAt(g, v, list, kind) {
   list.forEach(([x, y]) => {
-    cyl(g, x, y, 1.8, 0.15, M.wood, 2.6, 12); cyl(g, x, y, 0.15, 2.6, M.steelDark, 0.3, 6);
-    [[-2.8, 0], [2.8, 0], [0, -2.8], [0, 2.8]].forEach(([dx, dy]) => box(g, x + dx - .6, y + dy - .6, x + dx + .6, y + dy + .6, 1.5, M.wood, 0.3));
-    if (kind === 'umbrella') { cyl(g, x, y, 0.1, 7, M.steel, 0.3, 6); const u = new THREE.Mesh(new THREE.ConeGeometry(3.6, 1.4, 8), v.umbrella2); u.position.copy(P(x, y, 7.6)); g.add(u); }
+    cyl(g, x, y, 1.8, 0.15, M.wood, 3, 12); cyl(g, x, y, 0.15, 2.7, M.steelDark, 0.3, 6);
+    [[-2.8, 0], [2.8, 0], [0, -2.8], [0, 2.8]].forEach(([dx, dy]) => box(g, x + dx - .6, y + dy - .6, x + dx + .6, y + dy + .6, 2, M.wood, 0.3));
+    if (kind === 'umbrella') { cyl(g, x, y, 0.1, 8, M.steel, 0.3, 6); const u = new THREE.Mesh(new THREE.ConeGeometry(3.6, 1.4, 8), v.umbrella2); u.position.copy(P(x, y, 8.5)); g.add(u); }
   });
 }
-function firepit(g, x, y) { cyl(g, x, y, 3, 1.4, M.stoneDark, 0.3, 16); cyl(g, x, y, 2.2, 0.3, M.soil, 1.5, 16); [[0, 6], [6, 0], [0, -6], [-6, 0]].forEach(([dx, dy]) => box(g, x + dx - 1.5, y + dy - 1.5, x + dx + 1.5, y + dy + 1.5, 1.4, M.wood, 0.3)); }
+function firepit(g, x, y) { cyl(g, x, y, 3, 1.4, M.stoneDark, 0.3, 16); cyl(g, x, y, 2.2, 0.3, M.soil, 1.5, 16); [[0, 6], [6, 0], [0, -6], [-6, 0]].forEach(([dx, dy]) => box(g, x + dx - 1.5, y + dy - 1.5, x + dx + 1.5, y + dy + 1.5, 2, M.wood, 0.3)); }
 function zebra(g, x1, y1, x2, y2, along) {
   if (along === 'x') for (let x = x1 + 0.5; x < x2 - 0.5; x += 2.4) box(g, x, y1, x + 1.2, y2, 0.04, M.whitePaint, 0.25, false);
   else for (let y = y1 + 0.5; y < y2 - 0.5; y += 2.4) box(g, x1, y, x2, y + 1.2, 0.04, M.whitePaint, 0.25, false);
 }
-function tanker(g, x, y, rot) {
-  const c = new THREE.Group(); c.position.copy(P(x, y, 0)); c.rotation.y = rot; g.add(c);
-  box(c, -3.7, -15, 3.7, 15, 1.2, M.steelDark, 2);
-  box(c, -3.9, 8, 3.9, 15, 6.5, M.cab, 3); box(c, -3.95, 8, 3.95, 15, 1.4, M.truckArt, 9.5);
-  const t = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 21, 18), S2().tank); t.rotation.x = Math.PI / 2; t.position.set(0, 7.6, 3); t.castShadow = true; c.add(t);
-  box(c, -3.7, -9, 3.7, -8.4, 0.2, M.yellow, 11.2);
-  [-11, -6, 11].forEach(z => [-3.4, 3.4].forEach(xx => cyl(c, xx, z, 1.6, 1.2, M.tyre, 0, 12)));
-}
+const tanker = (g, x, y, rot) => place(g, 'tanker', x, y, 0.24, { variant: 'cream and green', heading: rot });
 function loadingBay(g, x1, y1, x2, y2) {
   [[x1, y1, x2, y1 + .4], [x1, y2 - .4, x2, y2], [x1, y1, x1 + .4, y2], [x2 - .4, y1, x2, y2]].forEach(([a, b, c, d]) => box(g, a, b, c, d, 0.05, M.yellow, 0.24, false));
   for (let y = y1 + 3; y < y2 - 2; y += 4) box(g, x1 + 1, y, x2 - 1, y + 0.6, 0.05, M.yellow, 0.24, false);
@@ -246,18 +206,19 @@ function loadingBay(g, x1, y1, x2, y2) {
 function shopUnit(c, w, l, v, kind) {                                                     // tyre + lube shop, front at +l/2
   block(c, { x1: -w / 2, y1: -l / 2, x2: w / 2, y2: l / 2 }, 1, 15, M.ops, { parapet: 1.5 });
   const n = Math.max(1, Math.floor(w / 13)); for (let k = 0; k < n; k++) shutter(c, -w / 2 + (k + 0.5) * w / n, l / 2, 'N', 9, 10.5, v.fuelYellow);
+  [-w / 2 + 2.2, 0, w / 2 - 2.2].forEach((x, i) => { for (let k = 0; k < 4 - i; k++) cyl(c, x, l / 2 + 2, 1.25 - (k % 2) * 0.12, 0.75, M.tyre, 0.22 + k * 0.78, 14); });   // tyres stacked between the shutters
   sign(c, S2().tyre, Math.min(30, w - 4), 2.8, 0, l / 2 + 0.3, 12.6);
 }
 function serviceBays(c, w, l, v) {                                                        // open bays with car lifts, front at +l/2
   slab(c, [[-w / 2, -l / 2], [w / 2, -l / 2], [w / 2, l / 2], [-w / 2, l / 2]], 0.3, M.tile, 0.22);
-  box(c, -w / 2, -l / 2, w / 2, -l / 2 + 0.8, 14, M.ops); box(c, -w / 2, -l / 2, -w / 2 + 0.8, l / 2, 14, M.ops); box(c, w / 2 - 0.8, -l / 2, w / 2, l / 2, 14, M.ops);
+  box(c, -w / 2, -l / 2, w / 2, -l / 2 + 0.8, 14, M.plaster); box(c, -w / 2, -l / 2, -w / 2 + 0.8, l / 2, 14, M.plaster); box(c, w / 2 - 0.8, -l / 2, w / 2, l / 2, 14, M.plaster);
   box(c, -w / 2 - 0.4, -l / 2, w / 2 + 0.4, l / 2 + 1, 1, M.roof, 14);
   const nb = Math.max(1, Math.round(w / 16)), bw = w / nb;
   for (let k = 0; k < nb; k++) {
-    const x = -w / 2 + (k + 0.5) * bw; if (k) box(c, x - bw / 2 - .4, -l / 2, x - bw / 2 + .4, l / 2, 14, M.ops);
+    const x = -w / 2 + (k + 0.5) * bw; if (k) box(c, x - bw / 2 - .4, -l / 2, x - bw / 2 + .4, l / 2, 14, M.plaster);
     [[-4.2, -6], [4.2, -6], [-4.2, 6], [4.2, 6]].forEach(([dx, dy]) => box(c, x + dx - .35, dy - .35, x + dx + .35, dy + .35, 7, M.steelBlue, 0.4));
     box(c, x - 4, -7, x + 4, 7, 0.4, M.steelDark, k ? 0.6 : 4.2);
-    if (k === 0) car(c, x, 0, 0, 0xffffff);
+    if (k === 0) car(c, x, 0, 0, 0xffffff, { z: 4.6 });
   }
   sign(c, S2().service, Math.min(28, w - 4), 2.6, 0, l / 2 + 1.1, 15.6);
 }
@@ -301,13 +262,14 @@ function design(scene, D) {
   const mq = D.items.find(i => i.T === 'mosque');
   const mw = new THREE.Group(); mw.position.set(mq.x - MQX, 0, -(mq.y - MQY)); g.add(mw); mosque(mw);
   mw.traverse(o2 => { if (o2.name === 'mosque') o2.userData.info = MOSQUE_CARD; });
-  D.items.forEach(it => { const fn = ITEM[it.T]; if (fn) fn(g, r, v, it); });
+  corrected(D, mq).forEach(it => { const fn = ITEM[it.T]; if (fn) fn(g, r, v, it); });
+  life(g, D);
   label(g, D.title, 262, 520, 58, 'variant', 1);
   finish(g, CARDS[k]);
 }
 const ITEM = {
   slab: (g, r, v, it) => {
-    const m = (SLAB_MAT[it.mat] || SLAB_MAT.paver)(), h = it.mat === 'water' ? 0.1 : 0.3, z = it.mat === 'water' ? 0.36 : 0.22;
+    const m = (SLAB_MAT[it.mat] || SLAB_MAT.paver)(), h = it.mat === 'water' ? 0.1 : 0.3, z = it.mat === 'water' ? 0.46 : 0.22;   // the water just above the courtyard's tiles
     slab(g, it.pts, h, m, z);
     if (it.mat === 'water') { const xs = it.pts.map(p => p[0]), ys = it.pts.map(p => p[1]); const [a, b, c, d] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
       [[a - .6, b, a, d], [c, b, c + .6, d], [a - .6, b - .6, c + .6, b], [a - .6, d, c + .6, d + .6]].forEach(q => box(g, ...q, 0.9, M.stone, 0.22)); }
@@ -341,10 +303,8 @@ const ITEM = {
   firepit: (g, r, v, it) => firepit(g, it.x, it.y),
   zebra: (g, r, v, it) => zebra(g, it.x1, it.y1, it.x2, it.y2, it.along),
   loading: (g, r, v, it) => loadingBay(g, it.x1, it.y1, it.x2, it.y2),
-  kids: (g, r, v, it) => kidsPlay(g, v, it.x1, it.y1, it.x2, it.y2),
   lamps: (g, r, v, it) => it.list.forEach(([x, y]) => lamp(g, x, y)),
-  people: (g, r, v, it) => it.list.forEach(([x, y], i) => person(g, x, y, 0.5, [M.kurta, M.kurta2, M.kurta3][i % 3])),
-  vehicle: (g, r, v, it) => it.kind === 'tanker' ? tanker(g, it.x, it.y, it.rot) : it.kind === 'truck' ? truck(g, it.x, it.y, it.rot, it.load) : car(g, it.x, it.y, it.rot, it.col ?? 0xffffff),
+  vehicle: (g, r, v, it) => it.kind === 'tanker' ? tanker(g, it.x, it.y, it.rot) : it.kind === 'truck' ? truck(g, it.x, it.y, it.rot, it.load) : car(g, it.x, it.y, it.rot, it.col ?? 0xffffff, { z: it.z }),
   arrow: (g, r, v, it) => arrow(g, it.x, it.y, it.rot),
   label: (g, r, v, it) => label(g, it.text, it.x, it.y, it.h, it.cls, it.tier),
   sign: (g, r, v, it) => {
@@ -352,6 +312,76 @@ const ITEM = {
     if (it.kind === 'pylon') pylon(r, v, it.t, it.d, mats); else signPost(r, mats, it.t, it.d);
   },
 };
+
+// ---------- corrections to highway-data.js (generated, not edited by hand) and the life of each design ----------
+// what stood in something else: 'design x,y' → its new place
+const MOVE = {
+  '1 372,482': { x: 380, y: 492, rot: -Math.PI / 2, z: 1 },                                          // through the wall of the service bays → on the low lift
+  '5 173,518': { t: 162, d: 48 }, '5 196,525': { t: 186, d: 61.8 },                                  // on the fuel island → in the lanes beside it
+  '7 163,524': { x: 156.5, y: 503 }, '7 183,499': { x: 190.4, y: 499 },
+  '3 243,520': { x: 247.6, y: 519 }, '3 243,470': { x: 247.6, y: 468 },                              // lamps in the middle of the walk
+};
+// the items with MOVE applied, and no tree in a sign or in the mosque
+function corrected(D, mq) {
+  const signs = D.items.filter(i => i.T === 'sign').map(i => toPlan(i.t, i.d)), to = (x, y) => { const m = MOVE[`${D.k} ${Math.round(x)},${Math.round(y)}`]; if (!m) return null; const [a, b] = m.t ? toPlan(m.t, m.d) : [m.x, m.y]; return { ...m, x: a, y: b }; };
+  const free = ([x, y]) => signs.every(([a, b]) => Math.hypot(x - a, y - b) > 7) && !(x > mq.x - 3 && x < mq.x + 47 && y > mq.y - 3 && y < mq.y + 52);
+  return D.items.map(it => it.T === 'trees' ? { ...it, list: it.list.filter(free) } : it.T === 'lamps' ? { ...it, list: it.list.map(([x, y]) => { const m = to(x, y); return m ? [m.x, m.y] : [x, y]; }) } : it.T === 'vehicle' ? { ...it, ...to(it.x, it.y) } : it);
+}
+// who is there and what they do: [model, variant, place, what they look at (or a heading), height of the floor, more]. R = ft along the frontage, ft in from it
+const R = toPlan, GARDEN = 0.52, W_ = Math.PI / 2, E_ = -Math.PI / 2;
+const LIFE = {
+  1: [['worker', 'standing', R(190, 28.2), R(190, 24)], ['worker', 'standing', R(246, 60.4), R(246, 66)],                            // attendants filling the car and the truck
+    ['worker', 'standing', [177, 446.5], [171, 440]], ['man', 'talking', [180.5, 448], [177, 446.5]],                                 // tanker man and the pump's manager over the tank covers
+    ['worker', 'standing', [380, 480.1], [380, 474], 0.52], ['worker', 'standing', [371, 497.5], [376, 493], 0.52], ['man', 'standing', [356.4, 489], [380, 492]],   // mechanics under the lift and at the second car, its owner waiting
+    ['worker', 'standing', [351.5, 446], [354, 443]], ['motorbike', 'parked', [354, 443], W_], ['man', 'talking', [350.5, 441.5], [351.5, 446]],   // a puncture at the tyre shop
+    ['man', 'talking', [356, 531], [356, 534.6]], ['man', 'standing', [356, 534.6], [356, 531]], ['woman', 'carrying', [356.4, 563], [356, 550]],
+    ['man', 'sitting', [349.2, 584], [352, 584], GARDEN], ['man', 'sitting', [354.8, 584], [352, 584], GARDEN], ['man', 'walking', [316, 454], W_, 0.22, { walk: { a: [331, 478], b: [313, 455], speed: 4 } }],
+    ...pots([[357.2, 512], [357.2, 520], [357.2, 562]]), ...roses([[241.5, 434.5], [241.5, 470], [252, 491.5], [298, 491.5]]), ...bloom([[398, 582], [398, 606], [341, 606]])],
+  2: [['guard', 'standing', R(285.6, 10), R(291, 4)], ['man', 'walking', [296.5, 512], 0, GARDEN, { walk: { a: [296.5, 512], b: [296.5, 540], speed: 4 } }], ['woman', 'walking', [270, 540.6], E_], ['man', 'walking', [267, 542.8], E_],   // over the zebra to the shops
+    ['man', 'talking', [313, 563.4], [316.6, 564.2], GARDEN], ['man', 'talking', [316.6, 564.2], [313, 563.4], GARDEN], ['man', 'sitting', [300, 589.2], [300, 592], GARDEN], ['man', 'sitting', [326, 598.8], [326, 596], GARDEN], ['man', 'sitting', [328.8, 596], [326, 596], GARDEN],
+    ['woman', 'carrying', [350, 594], W_, GARDEN], ['woman', 'standing', [346.4, 594.6], [350, 594], GARDEN], ['worker', 'carrying', [298.6, 462], E_], ['worker', 'standing', [296.6, 451], [298.6, 462]],   // unloading for the shops
+    ['sacks', 'small pile', [287, 443.5], 0], ['motorbike', 'parked', [286, 512], E_, GARDEN], ['motorbike', 'parked', [286, 515.4], E_, GARDEN], ['rickshaw', 'empty', R(248, -14), W_ + ANG, -0.15],
+    ...pots([[299, 512], [299, 526], [338, 591.5], [366, 591.5], [394, 591.5]]), ...roses([[250, 494], [262, 494]]), ...bloom([[368, 604], [398, 603]])],
+  3: [['guard', 'standing', R(223.6, 10), R(229, 4)], ['man', 'walking', [242.7, 500], 0, GARDEN, { walk: { a: [242.7, 470], b: [242.7, 536], speed: 4 } }],
+    ['man', 'sitting', [312, 563.2], [312, 566], GARDEN], ['man', 'sitting', [312, 568.8], [312, 566], GARDEN], ['man', 'sitting', [344, 568.8], [344, 566], GARDEN], ['man', 'sitting', [336, 585.2], [336, 588], GARDEN], ['man', 'sitting', [338.8, 588], [336, 588], GARDEN],
+    ['man', 'walking', [340, 555], [344, 566], GARDEN], ['woman', 'standing', [355.6, 572.4], [362, 574], GARDEN], ['woman', 'walking', [307, 596], [312, 580], GARDEN],                   // a guest on his way to a table, women at the fountain and coming in by the small gate
+    ['man', 'sitting', [330, 493.2], [330, 496], GARDEN], ['man', 'sitting', [332.8, 496], [330, 496], GARDEN], ['man', 'talking', [306.6, 507], [310, 509.4], GARDEN], ['worker', 'standing', [322, 498], [330, 496], GARDEN],
+    ['motorbike', 'parked', [166, 446], Math.PI], ['motorbike', 'with milk cans', [169.4, 445], Math.PI], ['motorbike', 'parked', [172.8, 446], Math.PI], ['rickshaw', 'empty', R(322, -14), W_ + ANG, -0.15],
+    ...pots([[347.6, 474], [347.6, 516], [304, 472.4], [326, 472.4]]), ...roses([[298, 512], [366, 580.5], [357, 578], [366, 601.4]]), ...bloom([[398, 534], [262, 434], [284, 434]])],
+  4: [['worker', 'standing', [169, 517.9], [169, 512]], ['worker', 'standing', [195, 525.6], [195, 531]], ['worker', 'standing', [136.4, 492.5], [130.5, 500]],
+    ['man', 'talking', [173, 464.8], [176.6, 465.4]], ['man', 'standing', [176.6, 465.4], [173, 464.8]], ['woman', 'carrying', [192, 465.2], E_], ['motorbike', 'parked', [208, 468], Math.PI], ['motorbike', 'parked', [211.4, 468], Math.PI],
+    ['man', 'talking', [328, 527], [331.4, 528.4], GARDEN], ['man', 'talking', [331.4, 528.4], [328, 527], GARDEN], ['man', 'sitting', [330, 573.2], [330, 576], GARDEN], ['man', 'sitting', [332.8, 576], [330, 576], GARDEN],
+    ['woman', 'walking', [326, 556], 0, GARDEN, { walk: { a: [326, 548], b: [326, 566], speed: 4 } }], ['man', 'walking', [348, 594], E_, GARDEN], ['man', 'walking', [289, 454], W_, GARDEN],
+    ...pots([[153, 465], [201, 465], [353, 588.5], [375, 588.5], [397, 588.5]]), ...roses([[260, 502], [272, 502]]), ...bloom([[372, 604], [398, 604]])],
+  5: [['worker', 'standing', R(162, 52.4), R(162, 48)], ['worker', 'standing', R(188, 57.4), R(188, 62)], ['worker', 'standing', [137, 492], [131, 500]],
+    ['man', 'standing', [196, 477], [199.4, 478]], ['man', 'talking', [199.4, 478], [196, 477]], ['woman', 'carrying', [214, 477.6], E_], ['motorbike', 'parked', [230, 466], Math.PI], ['motorbike', 'with milk cans', [233.4, 466], Math.PI],
+    ['man', 'sitting', [312, 523.2], [312, 526], GARDEN], ['man', 'sitting', [312, 528.8], [312, 526], GARDEN], ['man', 'sitting', [328.8, 532], [326, 532], GARDEN], ['man', 'walking', [334, 523.6], [326, 532], GARDEN], ['man', 'walking', [330, 546], Math.PI],
+    ['man', 'sitting', [347.2, 470], [350, 470], GARDEN], ['man', 'sitting', [352.8, 470], [350, 470], GARDEN], ['woman', 'standing', [360, 479], [366, 484], GARDEN], ['woman', 'walking', [342, 454], E_, GARDEN], ['man', 'walking', [296, 454], W_, GARDEN],
+    ...pots([[305, 541.6], [349, 541.6], [355, 559], [398, 559], [180, 476.5], [222, 476.5]]), ...roses([[326, 446], [380, 446], [364, 484], [340, 484]]), ...bloom([[304, 434.5], [398, 456], [398, 486]])],
+  6: [['man', 'walking', [168, 547], Math.PI, GARDEN], ['woman', 'walking', [172, 548], Math.PI, GARDEN], ['man', 'talking', [148, 552], [151.4, 553.4], GARDEN], ['man', 'talking', [151.4, 553.4], [148, 552], GARDEN], ['woman', 'carrying', [190, 543], E_, GARDEN],
+    ['man', 'sitting', [350, 535.4], [350, 530], GARDEN], ['man', 'sitting', [344.6, 530], [350, 530], GARDEN], ['man', 'sitting', [366, 523.2], [366, 526], GARDEN], ['man', 'sitting', [366, 528.8], [366, 526], GARDEN], ['man', 'walking', [372, 532], [380, 540], GARDEN],
+    ['man', 'sitting', [340, 587.2], [340, 590], GARDEN], ['man', 'sitting', [337.2, 590], [340, 590], GARDEN], ['woman', 'standing', [362, 592], [356, 600], GARDEN], ['man', 'walking', [283, 454], W_, GARDEN], ['man', 'walking', [246, 497.6], W_],
+    ['motorbike', 'parked', [212, 540.5], W_], ['motorbike', 'parked', [212, 544], W_], ['rickshaw', 'empty', R(256, -14), W_ + ANG, -0.15],
+    ...pots([[128, 541], [150, 541], [180, 541], [202, 541]]), ...roses([[238, 494], [262, 494], [318, 552], [380, 553]]), ...bloom([[398, 560], [398, 600], [318, 602]])],
+  7: [['worker', 'standing', [160.2, 500], [156.5, 500]], ['worker', 'standing', [185.8, 501], [190.4, 501]], ['worker', 'standing', [136.4, 492.5], [130.5, 500]],
+    ['man', 'standing', [170, 461.6], [173.4, 461]], ['man', 'talking', [173.4, 461], [170, 461.6]], ['motorbike', 'parked', [201, 463], Math.PI], ['motorbike', 'parked', [204.4, 463], Math.PI],
+    ['man', 'walking', [300, 520], [298, 512], GARDEN], ['woman', 'carrying', [312, 520], E_, GARDEN], ['man', 'walking', [265.6, 455], W_, GARDEN], ['man', 'talking', [240, 503], [243.6, 503.6]], ['man', 'talking', [243.6, 503.6], [240, 503]],
+    ['man', 'sitting', [354, 557.2], [354, 560], GARDEN], ['man', 'sitting', [356.8, 560], [354, 560], GARDEN], ['man', 'sitting', [370, 554.8], [370, 552], GARDEN], ['man', 'walking', [363, 547], [370, 552], GARDEN], ['man', 'sitting', [362.6, 455], [368, 455], GARDEN], ['man', 'sitting', [368, 460.4], [368, 455], GARDEN],
+    ...pots([[274, 518], [322, 518], [153, 461.4], [195, 461.4]]), ...roses([[244, 497], [256, 497], [362, 565], [378, 568]]), ...bloom([[398, 527], [330, 460], [330, 528]])],
+};
+function pots(l) { return l.map(p => ['shrub', 'potted plant', p, 0, GARDEN]); }
+function roses(l) { return l.map(p => ['shrub', 'roses', p, p[0], GARDEN]); }
+function bloom(l) { return l.map(p => ['shrub', 'bougainvillea', p, p[1], GARDEN]); }
+function life(g, D) {
+  LIFE[D.k].forEach(([model, variant, [x, y], look, z = 0.24, more], i) => place(g, model, x, y, z, { variant, seed: model === 'motorbike' ? 1 : i + 1, heading: Array.isArray(look) ? Math.atan2(x - look[0], look[1] - y) : look, ...more }));
+  // wheel marks at the gates, oil beside the fuel islands and under the tanker, dust on the loading bay
+  D.gates.forEach(([a, b, kind]) => { if (kind !== 'ped') [0.3, 0.7].slice(kind === 'both' ? 0 : 1).forEach(k => decal(g, ...toPlan(kind === 'both' ? a + (b - a) * k : (a + b) / 2, 6), 6, 34, 'tracks', ANG, 0.23)); });
+  D.items.forEach(it => {
+    if (it.T === 'canopy') it.rows.forEach(d => it.spans.forEach(([a, b], i) => [-6.5, 6.5].forEach((o, j) => { const t = (a + b) / 2 + (i * 5 + j * 7) % 8 - 4, [x, y] = it.frame === 'road' ? toPlan(t, d + o) : it.frame === 'py' ? [d + o, t] : [t, -d + o]; decal(g, x, y, 5, 7, 'oil', i + j * 2, 0.23); })));
+    if (it.T === 'vehicle' && it.kind === 'tanker') decal(g, it.x, it.y, 7, 10, 'oil', it.rot, 0.23);
+    if (it.T === 'loading') { decal(g, (it.x1 + it.x2) / 2, it.y1 + 6, 12, 14, 'dust', 0, 0.3); decal(g, (it.x1 + it.x2) / 2, it.y2 + 12, 8, 30, 'tracks', 0, 0.23); }
+  });
+}
 
 export function build(scene) { HWD.forEach(D => design(scene, D)); }
 

@@ -4,7 +4,9 @@
 // No open yard inside the plot: trucks side-load along the 11 ft north apron (branch road) and the 19 ft west strip.
 import * as THREE from 'three';
 import { SITE } from '../site.js';
-import { M, P, box, boxR, slabR, slab, cyl, floorsBlock, gableShed, shutter, hopper, elevator, strut, segBox, railRect, panel, label, tag, truck, person, waterTank, acUnit, desk, partition, counter, mergeByMaterial, solarArray } from '../lib.js';
+import { M, P, box, boxR, slabR, slab, cyl, floorsBlock, gableShed, shutter, hopper, elevator, strut, segBox, railRect, panel, label, tag, truck, person, waterTank, acUnit, desk, partition, counter, mergeByMaterial, solarArray, place, decal } from '../lib.js';
+
+import { pallets } from './storage.js';
 
 const cutLabel = (parent, text, x, y, h, floor) => {
   const l = label(parent, text, x, y, h, 'cut', 1); l.userData.cutOnly = true;
@@ -27,9 +29,14 @@ export function build(scene) {
   slab(g, [[220, 0], [239, 0], [239, 110], [220, 110]], 0.2, M.concrete);                  // 19 ft west strip along the main road
   tower(g); bran(g); wheat(g); pack(g); annex(g); solar(g);
   // trucks side-loading parallel to the building
-  truck(g, 330, 104.5, -Math.PI / 2, true); person(g, 322, 100.5, 0.2); person(g, 338, 100.5, 0.2, M.kurta2);
+  // wheat comes off the truck by hand, through both godown doors
+  truck(g, 330, 105.9, -Math.PI / 2, true, { variant: 'paddy sacks', z: 0.2 });
+  place(g, 'worker', 318, 100.4, 0.2, { variant: 'carrying', heading: 2.6, seed: 1 }); place(g, 'worker', 341.5, 100.4, 0.2, { variant: 'carrying', heading: -2.7, seed: 2 }); place(g, 'man', 330, 100.4, 0.2, { variant: 'standing', heading: 0, seed: 2 });
+  [315, 345].forEach(x => decal(g, x, 101.5, 13, 6, 'dust', 0, 0.2)); decal(g, 362, 105.5, 8, 26, 'tracks', Math.PI / 2, 0.2); decal(g, 288, 107, 7, 26, 'tracks', Math.PI / 2, 0.2);
   const ws = new THREE.Group(); ws.name = 'flourWestStrip'; ws.userData.ultraOff = true; g.add(ws);   // v43: the Ultra main road runs here
-  truck(ws, 229.5, 30, 0, false); person(ws, 236, 22, 0.2, M.kurta3);
+  truck(ws, 228.6, 30, 0, false, { z: 0.2 });                                              // flour going out: bags from the south door, the clerk counts them
+  place(ws, 'worker', 235.6, 19.5, 0.2, { variant: 'carrying', heading: 1.2, seed: 1 }); place(ws, 'man', 235.8, 25.5, 0.2, { variant: 'standing', heading: 1.9, seed: 3 }); place(ws, 'sacks', 236, 32, 0.2, { variant: 'jute small pile', heading: Math.PI / 2, seed: 1 });
+  [18, 46].forEach(y => decal(ws, 235.5, y, 6, 13, 'dust', 0, 0.2)); decal(ws, 228.6, 62, 8, 26, 'tracks', 0, 0.2);
   label(g, 'Al-Sadiq Flour Mills · one building', 340, 50, 92, 'major', 1);
   return g;
 }
@@ -42,7 +49,7 @@ function tower(g) {
   // west wall only above the godown roof (the godown abuts below), so the section reads as one building
   box(t, 360, 29, 360.8, 99, 5 * FH - 28, M.flour, 28).userData.cut = true;
   box(t, 360, 29, 360.8, 99, 3.5, M.flourTrim, 5 * FH).userData.cut = true;
-  const roofZ = 5 * FH + 0.9;
+  const roofZ = 5 * FH;                                                                   // top of the roof slab
   [[box(t, 404, 56, 426, 74, 12, M.flour, roofZ)], [box(t, 403.5, 55.5, 426.5, 74.5, 1, M.flourTrim, roofZ + 12)]].forEach(([m]) => { m.userData.cut = true; });
   const kit = new THREE.Group(); kit.userData.cut = true; t.add(kit);
   waterTank(kit, 430, 40, roofZ); waterTank(kit, 436, 40, roofZ, 0xe9e9e4);
@@ -58,6 +65,28 @@ function tower(g) {
   tag(t, r, { name: 'Flour mill · 5-storey mill section', status: 'existing', size: '80 × 70 ft · 5 × 13 ft floors', area: '28,000 sq ft (5 floors)', notes: 'Part of the single Al-Sadiq building (whole plot 201 × 99 ft ≈ 4.4 kanal, ≈44,000 sq ft covered across all sections). Orange walls, pink-red floor bands, the sign on the north face. Floors (guessed): ground = flour + bran bins and MCC; 1st = 10 roller mills; 2nd = purifiers + bran finishers; 3rd = plansifters; 4th = wheat cleaning + tempering. Flour goes by pneumatic line over the godown roof to the packing hall.', round: 8 });
   mergeByMaterial(t);
 }
+// the machines, each in the space the plan gives it. Roller mill, 5 x 3.4 ft: two pairs of rolls under a sight glass, inspection doors, a belt guard at the end
+function rollerMill(p, x, y, z) {
+  box(p, x, y, x + 5, y + 3.4, .4, M.steelDark, z); box(p, x + .35, y + .1, x + 4.65, y + 3.3, 2.6, M.machine, z + .4); box(p, x + .35, y + .6, x + 4.65, y + 2.8, 1.8, M.machine, z + 3);
+  [[y - .02, y + .1], [y + 3.3, y + 3.42]].forEach(([a, b]) => [[.6, 2.35], [2.65, 4.4]].forEach(([c, d]) => box(p, x + c, a, x + d, b, 1.7, M.machineBlue, z + .8))); [[y + .45, y + .6], [y + 2.8, y + 2.95]].forEach(([a, b]) => box(p, x + .8, a, x + 4.2, b, .8, M.darkMetal, z + 3.7));
+  [.35, 3.05].forEach(d => strut(p, [x + .4, y + d, z + 3.15], [x + 4.6, y + d, z + 3.15], .3, M.stainless, true)); [x, x + 4.65].forEach(a => box(p, a, y + .5, a + .35, y + 2.9, 2.9, M.steelDark, z + .4));
+}
+// purifier or cleaner: a long sieve box with sight windows on a frame, hopper bottom, air pipe up
+function purifier(p, a, b, y, z, mat = M.machine, d = 3.5) {
+  [a + .3, b - .6].forEach(x => [y + .2, y + d - .5].forEach(v => box(p, x, v, x + .3, v + .3, 1.8, M.steelDark, z))); box(p, a, y, b, y + d, 1.5, mat, z + 2.2); box(p, a + .5, y + .5, b - .5, y + d - .5, .5, mat, z + 3.7); box(p, a + 1, y + .8, b - 1, y + d - .8, .9, M.stainless, z + 1.3);
+  const n = Math.floor((b - a) / 2); for (let i = 0; i < n; i++) { const c = a + (i + .5) * (b - a) / n; [[y - .06, y], [y + d, y + d + .06]].forEach(([q, r]) => box(p, c - .7, q, c + .7, r, .8, M.darkMetal, z + 2.55)); }
+  cyl(p, b - 1.5, y + d / 2, .5, FH - 5.4, M.stainless, z + 4.2, 10);
+}
+// a drum lying on its frame, motor at the end: bran finisher, scourer
+function drum(p, a, b, y, z, h, mat) {
+  const r = 1.2; [a + .4, b - 2.2].forEach(x => box(p, x, y + .2, x + .4, y + 2.8, h - 2 * r, M.steelDark, z)); strut(p, [a + .2, y + 1.5, z + h - r], [b - 1.6, y + 1.5, z + h - r], 2 * r, mat, true); [a, b - 1.7].forEach(x => strut(p, [x, y + 1.5, z + h - r], [x + .2, y + 1.5, z + h - r], 2 * r + .2, M.steelDark, true));
+  box(p, b - 1.4, y + .8, b, y + 2.2, 1.3, M.motor, z + .5); hopper(p, a + 1.4, y + 1.5, z + h - .3, 1.6, 1.6, .8, .8, .9, M.stainless);
+}
+// plansifter, 10 x 10 x 7 ft: two stacks of sieves clamped in a frame about the drive, cloth sleeves down to the floor
+function plansifter(p, x, y, z) {
+  [[x, x + 4.2], [x + 5.8, x + 10]].forEach(([a, b]) => { for (let k = 0; k < 6; k++) box(p, a + .2, y + .2, b - .2, y + 9.8, .85, M.whitePaint, z + .5 + k); box(p, a + .35, y + .35, b - .35, y + 9.65, 6, M.wood, z + .4); box(p, a, y, b, y + 10, .4, M.machine, z); box(p, a, y, b, y + 10, .4, M.machine, z + 6.5); [y - .05, y + 4.8, y + 9.75].forEach(v => box(p, a, v, a + .25, v + .3, 6.8, M.steelDark, z + .1)); });
+  box(p, x + 4.2, y + 2.5, x + 5.8, y + 7.5, 5, M.machine, z + 1); cyl(p, x + 5, y + 5, .7, 1.6, M.motor, z + 6, 10); [2, 8].forEach(a => [2, 5, 8].forEach(b => { cyl(p, x + a, y + b, .35, 1.5, M.cream, z - 1.5, 8); cyl(p, x + a, y + b, .3, FH - 9.4, M.stainless, z + 6.9, 8); }));
+}
 function machinery(t) {
   const z = (f) => f * FH + 0.8, fl = [];
   for (let f = 0; f < 5; f++) { const q = new THREE.Group(); if (f > 0) q.userData.upper = true; t.add(q); fl.push(q); }
@@ -65,19 +94,19 @@ function machinery(t) {
   [372, 386, 400].forEach(x => [48, 66].forEach(y => { [[-3.5, -3.5], [3.5, -3.5], [-3.5, 3.5], [3.5, 3.5]].forEach(([a, b]) => box(fl[0], x + a - .25, y + b - .25, x + a + .25, y + b + .25, 4, M.machineBlue, z(0))); hopper(fl[0], x, y, z(0) + 4, 8, 8, 1, 1, 3, M.cream); box(fl[0], x - 4, y - 4, x + 4, y + 4, 5, M.machineGreen, z(0) + 7); }));
   box(fl[0], 420, 34, 436, 48, 10, M.plaster, z(0));
   // 1st: roller mills, two rows of five, pneumatic pipes to the ceiling
-  for (let i = 0; i < 5; i++) [50, 72].forEach(y => { const x = 368 + i * 13; box(fl[1], x, y, x + 5, y + 3.4, 4.8, M.machine, z(1)); hopper(fl[1], x + 2.5, y + 1.7, z(1) + 4.8, 4, 2.6, 1, 1, 1.6, M.machineBlue); [x + 1.2, x + 3.8].forEach(px => cyl(fl[1], px, y + 1.7, 0.35, FH - 6.4, M.stainless, z(1) + 6.4, 8)); });
+  for (let i = 0; i < 5; i++) [50, 72].forEach(y => { const x = 368 + i * 13; rollerMill(fl[1], x, y, z(1)); hopper(fl[1], x + 2.5, y + 1.7, z(1) + 4.8, 4, 2.6, 1, 1, 1.6, M.machineBlue); [x + 1.2, x + 3.8].forEach(px => cyl(fl[1], px, y + 1.7, 0.35, FH - 6.4, M.stainless, z(1) + 6.4, 8)); });
   // 2nd: purifiers + bran finishers
-  [44, 58, 72].forEach(y => box(fl[2], 370, y, 382, y + 3.5, 4.2, M.machine, z(2)));
-  [44, 58, 72].forEach(y => box(fl[2], 394, y, 404, y + 3.5, 4.2, M.machine, z(2)));
-  [[414, 48], [414, 66]].forEach(([x, y]) => box(fl[2], x, y, x + 8, y + 3, 3.5, M.machineGreen, z(2)));
+  [44, 58, 72].forEach(y => [[370, 382], [394, 404]].forEach(([a, b]) => purifier(fl[2], a, b, y, z(2))));
+  [[414, 48], [414, 66]].forEach(([x, y]) => drum(fl[2], x, x + 8, y, z(2), 3.5, M.machineGreen));
   // 3rd: plansifters hung from the frame above
-  [[370, 46], [386, 46], [370, 68], [386, 68]].forEach(([x, y]) => { box(fl[3], x, y, x + 10, y + 10, 7, M.whitePaint, z(3) + 1.5); [[x + 1, y + 1], [x + 9, y + 1], [x + 1, y + 9], [x + 9, y + 9]].forEach(([px, py]) => strut(fl[3], [px, py, z(3) + 8.5], [px, py, z(4) - 0.8], 0.15, M.steelDark)); });
+  [[370, 46], [386, 46], [370, 68], [386, 68]].forEach(([x, y]) => { plansifter(fl[3], x, y, z(3) + 1.5); [[x + 1, y + 1], [x + 9, y + 1], [x + 1, y + 9], [x + 9, y + 9]].forEach(([px, py]) => strut(fl[3], [px, py, z(3) + 8.5], [px, py, z(4) - 0.8], 0.15, M.steelDark)); });
   // 4th: wheat cleaning + tempering bins
-  [[370, 44], [382, 44]].forEach(([x, y]) => { box(fl[4], x, y, x + 8, y + 3, 4, M.machineBlue, z(4)); cyl(fl[4], x + 4, y + 1.5, 1.2, 1.8, M.motor, z(4) + 4, 10); });
-  box(fl[4], 396, 44, 406, 47, 3.6, M.machineGreen, z(4));
+  [[370, 44], [382, 44]].forEach(([x, y]) => { purifier(fl[4], x, x + 8, y, z(4), M.machineBlue, 3); cyl(fl[4], x + 4, y + 1.5, 1.2, 1.8, M.motor, z(4) + 4, 10); });
+  drum(fl[4], 396, 406, 44, z(4), 3.6, M.machineGreen);
   [[414, 76], [424, 76], [434, 76]].forEach(([x, y]) => { hopper(fl[4], x, y, z(4) + 0.5, 7, 7, 1, 1, 3, M.cream); boxR(fl[4], { x1: x - 3.5, y1: y - 3.5, x2: x + 3.5, y2: y + 3.5 }, 7, M.cladGreen, z(4) + 3.5); });
   [[364, 92], [364, 86]].forEach(([x, y]) => box(fl[0], x - .9, y - 1.3, x + .9, y + 1.3, 5 * FH - 1, M.machineGreen, z(0)));
-  person(fl[1], 404, 86, z(1)); person(fl[3], 378, 62, z(3)); person(fl[0], 392, 40, z(0));
+  // the miller feels the flour at the roller mills, a man looks up at the plansifters, one checks the bins
+  person(fl[1], 396.5, 78, z(1), M.kurta, false, { variant: 'standing', heading: Math.PI, seed: 3, near: true }); person(fl[3], 381, 62, z(3), M.kurta, false, { variant: 'standing', heading: 0, near: true }); person(fl[0], 393, 57, z(0), M.kurta2, false, { heading: Math.PI / 2, near: true });
   [['Flour + bran bins · MCC', 0, 9], ['Roller mills', 1, 7], ['Purifiers + bran finishers', 2, 7], ['Plansifters', 3, 10], ['Wheat cleaning + tempering', 4, 9]]
     .forEach(([s, f, h]) => cutLabel(t, s, 400, 60, z(f) + h, f > 0 ? 1 : undefined));
 }
@@ -87,7 +116,7 @@ function bran(g) {
   const b = new THREE.Group(); b.name = 'bran'; g.add(b);
   const r = R.bran;
   floorsBlock(b, r, 1, 18, M.orangeWall, { parapet: 2.5, parapetMat: M.flourTrim, colSpacing: 20, skip: 'N' });
-  [[364, 4, 380, 24], [384, 4, 400, 24], [404, 4, 420, 24]].forEach(([a, c, d, e], i) => { box(b, a, c, d, e, 0.5, M.pallet, 0.2); box(b, a + .2, c + .2, d - .2, e - .2, 9 - i, M.jute, 0.7); });
+  [[364, 4, 380, 24], [384, 4, 400, 24], [404, 4, 420, 24]].forEach(([a, c, d, e], i) => pallets(b, a, c, d, e, 9 - i, 0.8, { big: 1.4, goods: 'jute' }));
   tag(b, r, { name: 'Flour mill · bran store', status: 'existing', size: '80 × 29 ft · 1 storey', area: '2,320 sq ft', notes: 'Single-storey section behind the mill block for bran and by-products (guessed), against the south boundary wall.', round: 8 });
   cutLabel(b, 'Bran + by-products', 392, 14, 13);
   mergeByMaterial(b);
@@ -99,12 +128,14 @@ function wheat(g) {
   const r = R.wheat;
   gableShed(w, r, { axis: 'y', eave: 22, rise: 5, plinth: 1, wall: M.orangeWall, plinthMat: M.flourTrim, roof: M.roof, trim: M.flourTrim, louvre: false, overhang: 1, cut: true, frames: 25 });
   [315, 345].forEach(x => shutter(w, x, 99, 'N', 12, 13, M.flourTrim, true));
-  const stack = (x1, y1, x2, y2, h) => { box(w, x1, y1, x2, y2, 0.5, M.pallet, 0.2); box(w, x1 + .2, y1 + .2, x2 - .2, y2 - .2, h, M.jute, 0.7); };
+  const stack = (x1, y1, x2, y2, h) => pallets(w, x1, y1, x2, y2, h, 0.2, { big: 1.4, goods: 'jute' });
   [[4, 24], [30, 50], [56, 76]].forEach(([y1, y2], i) => { stack(303, y1, 325, y2, 11 - i); stack(331, y1, 350, y2, 10 + (i % 2)); });
   box(w, 340, 84, 352, 94, 0.3, M.grating, 0.2);                                        // intake pit (bags cut here)
   elevator(w, 356, 92, 76, { platform: 3 });
   strut(w, [356, 92, 77], [364, 86, 66], 1.1, M.steel, true);
-  person(w, 344, 82, 0.2); person(w, 328, 60, 0.2, M.kurta3);
+  // bags are cut open over the intake pit; more come down the aisle from the stacks
+  place(w, 'worker', 346, 81.4, 0.2, { variant: 'shovelling', heading: 0, seed: 1, near: true }); place(w, 'worker', 328, 66, 0.2, { variant: 'carrying', heading: -0.4, seed: 2, near: true });
+  place(w, 'sacks', 337, 86.5, 0.2, { variant: 'jute small pile', heading: 1.3, seed: 2, near: true }); decal(w, 345, 88, 16, 14, 'paddy', 0, 0.2);
   tag(w, r, { name: 'Flour mill · wheat godown', status: 'existing', size: '60 × 99 ft · high single storey', area: '5,940 sq ft', notes: 'Section of the single building (guessed use). Bagged wheat is unloaded by hand from trucks parked parallel on the north apron, stacked inside, and emptied into an intake pit by the mill section; a 76 ft elevator lifts it to the cleaning floor. Bagged intake avoids trucks backing across the branch road to tip.', round: 8 });
   label(w, 'Wheat godown', 330, 50, 32, '', 1);
   cutLabel(w, 'Wheat bags', 327, 40, 14); cutLabel(w, 'Intake pit + elevator', 348, 89, 8);
@@ -118,9 +149,10 @@ function pack(g) {
   gableShed(p, r, { axis: 'y', eave: 22, rise: 5, plinth: 1, wall: M.orangeWall, plinthMat: M.flourTrim, roof: M.roof, trim: M.flourTrim, louvre: false, overhang: 1, cut: true, frames: 23 });
   [18, 46].forEach(y => shutter(p, 239, y, 'W', 12, 13, M.flourTrim, true));
   [[284, 22], [284, 34], [284, 46]].forEach(([x, y]) => { box(p, x, y, x + 8, y + 5, 6, M.machine, 0.2); hopper(p, x + 4, y + 2.5, 6.2, 6, 4, 1, 1, 3, M.machineBlue); box(p, x - 6, y + 1.5, x, y + 3.5, 2.6, M.machineBlue, 0.2); });
-  const stack = (x1, y1, x2, y2, h) => { box(p, x1, y1, x2, y2, 0.5, M.pallet, 0.2); box(p, x1 + .2, y1 + .2, x2 - .2, y2 - .2, h, M.bags, 0.7); };
-  [[4, 18], [24, 40], [48, 64]].forEach(([y1, y2], i) => { stack(244, y1, 258, y2, 9 + i); stack(262, y1, 276, y2, 10 - i); });
-  person(p, 280, 30, 0.2); person(p, 260, 21, 0.2, M.kurta2);
+  [[4, 18], [24, 40], [48, 64]].forEach(([y1, y2], i) => { pallets(p, 244, y1, 258, y2, 9 + i, 0.2, { goods: 'flour' }); pallets(p, 262, y1, 276, y2, 10 - i, 0.2, { goods: 'flour' }); });
+  // a filled bag on each packer's belt, one man takes them off, one stacks
+  [23.5, 35.5, 47.5].forEach((y, i) => place(p, 'sacks', 281, y + 1, 2.8, { variant: 'flour single', heading: 0.05 * i, seed: 2, scale: 0.8, near: true }));
+  place(p, 'man', 281, 30.4, 0.2, { variant: 'standing', heading: 0, seed: 2, near: true }); place(p, 'worker', 260, 21, 0.2, { variant: 'carrying', heading: Math.PI / 2, seed: 2, near: true }); decal(p, 281, 36, 12, 34, 'dust', 0, 0.2);
   tag(p, r, { name: 'Flour mill · packing hall + flour godown', status: 'existing', size: '61 × 68 ft · high single storey', area: '4,148 sq ft', notes: 'Section of the single building (guessed use). Flour arrives by pneumatic line from the mill section, is bagged on three packers and stacked; dispatch from two shutters on the west side, with trucks loading parallel in the 19 ft strip along the main road.', round: 8 });
   label(p, 'Packing + flour godown', 269.5, 34, 32, '', 1);
   cutLabel(p, 'Packers', 288, 34, 12); cutLabel(p, 'Flour bags', 260, 32, 15);
@@ -136,7 +168,8 @@ function annex(g) {
   panel(a, [241, 104], [298, 104], AF + 0.3, 3.4, M.railBlue);
   [245, 260, 280, 294].forEach(x => box(a, x - .4, 103.2, x + .4, 104, AF - 0.4, M.plaster));
   box(a, 266, 98.8, 273, 99.6, 8, M.glass, 0.2).userData.cut = true;
-  acUnit(a, 248, 74, 2 * AF); acUnit(a, 256, 74, 2 * AF); waterTank(a, 292, 74, 2 * AF);
+  const top = new THREE.Group(); top.userData.cut = true; a.add(top);                    // on the roof, so they go with it in cut-away
+  acUnit(top, 248, 74, 2 * AF); acUnit(top, 256, 74, 2 * AF); waterTank(top, 292, 74, 2 * AF);
   const g0 = new THREE.Group(), g1 = new THREE.Group(); g1.userData.upper = true; a.add(g0, g1);
   partition(g0, [262, 68.7], [262, 98.2], z0, 9.4); partition(g0, [280, 68.7], [280, 98.2], z0, 9.4);
   [[246, 76, 'N'], [254, 76, 'N'], [246, 88, 'S'], [254, 88, 'S']].forEach(([x, y, f]) => desk(g0, x, y, z0, f));

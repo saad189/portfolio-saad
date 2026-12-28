@@ -9,8 +9,9 @@
 // where the main road meets the second street, a green belt south of that street. Flags: userData.superOnly (Super Extended only),
 // userData.extOnly (Extended only); the rest of userData.back shows in both. context.js: today's trees south of the cut carry superOff.
 import * as THREE from 'three';
-import { M, T, P, box, slab, slabR, segBox, cyl, label, tag, trees, truck, car, person, tractor, strut, plants, solarArray,
-  waterTank, rng, gableShed, shutter, railRect, elevator, hopper, mergeByMaterial, floorsBlock, acUnit, desk, bed, footpath, FOOTPATH_CARD } from '../lib.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { M, P, box, slab, slabR, segBox, cyl, label, tag, trees, truck, car, person, tractor, strut, plants, crop, fruits, pick, basin, trough, solarArray, place, decal,
+  waterTank, rng, shutter, railRect, elevator, mergeByMaterial, floorsBlock, acUnit, desk, bed, footpath, FOOTPATH_CARD } from '../lib.js';
 import { staffFlats } from './front.js';
 
 export const BACK = {
@@ -54,25 +55,50 @@ export function BM() {
   if (_bm) return _bm;
   const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.6, ...o });
   const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); draw(x, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-  const sign = (l1, l2, bg, fg, w = 1024, h = 160) => std({ map: tex(w, h, (x) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 56px sans-serif'; x.fillText(l1, w / 2, l2 ? h * 0.36 : h / 2); if (l2) { x.font = 'bold 36px sans-serif'; x.fillText(l2, w / 2, h * 0.77); } }) });
-  const silo = T.silo.clone(); silo.repeat.set(38, 4.6); silo.needsUpdate = true;
+  const sign = (l1, l2, bg, fg, w = 1024, h = 160) => std({ map: tex(w, h, (x) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 56px sans-serif'; x.fillText(l1, w / 2, l2 ? h * 0.36 : h / 2, w - 50); if (l2) { x.font = 'bold 36px sans-serif'; x.fillText(l2, w / 2, h * 0.77, w - 50); } }) });
   _bm = {
     backSign: sign('MASHALLAH RICE MILL  ·  AL-SADIQ FLOUR MILLS', 'BACK GATE  ·  TROLLEYS  ·  WHEAT  ·  STAFF', '#1f4f7a', '#ffffff'),
     farmSign: sign('STAFF HOUSES  ·  SMART FARMS', '', '#2f6b45', '#ffffff', 1024, 110),
     packSign: sign('SMART FARMS  ·  PACKHOUSE', '', '#2f6b45', '#ffffff', 1024, 110),
-    silo: std({ color: 0xd9dcdf, map: silo, metalness: 0.55, roughness: 0.35 }),
     fence: new THREE.MeshStandardMaterial({ color: 0x8f989e, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false, roughness: 0.6 }),
     pad: std({ color: 0xb48a4f, roughness: 0.95 }),
     fan: std({ color: 0x24282c, metalness: 0.4 }),
-    mulch: std({ color: 0x222426, roughness: 0.8 }),
-    coco: std({ color: 0xe9e6dc, roughness: 0.8 }),
     screen: std({ color: 0x0b2a1c, emissive: 0x2bd47a, emissiveIntensity: 0.5 }),
     film: new THREE.MeshStandardMaterial({ color: 0xf4f6f4, transparent: true, opacity: 0.42, roughness: 0.35, side: THREE.DoubleSide, depthWrite: false }),
-    lamp: std({ color: 0xffffff, emissive: 0xfff3d6, emissiveIntensity: 0.7 }),
     jet: new THREE.MeshStandardMaterial({ color: 0xd6eefa, transparent: true, opacity: 0.7, roughness: 0.2 }),   // v40: roundabout fountain
   };
   return _bm;
 }
+
+// One material for all plain paints (no picture, solid): each gets a cell of a small colour table (with its metalness and roughness) and the mesh
+// points at that cell, so steel, trims, bedding, white paint … merge into one draw per building. Call it before mergeByMaterial.
+const PAINTS = { n: 0, cell: new Map(), mat: null };
+export function onePaint(group) {
+  const K = 16, D = PAINTS, data = () => { const t = new THREE.DataTexture(new Uint8Array(K * K * 4).fill(255), K, K); t.needsUpdate = true; return t; };
+  if (!D.mat) { D.mat = new THREE.MeshStandardMaterial({ map: data(), metalnessMap: data(), metalness: 1, roughness: 1 }); D.mat.map.colorSpace = THREE.SRGBColorSpace; D.mat.roughnessMap = D.mat.metalnessMap; }
+  group.traverse(o => {
+    const m = o.material; if (!o.isMesh || o.isInstancedMesh || !m.isMeshStandardMaterial || m.map || m.normalMap || m.transparent || m.side || m === M.hedge || m === M.flowers || m.emissive.getHex()) return;
+    if (!D.cell.has(m)) {
+      if (D.n === K * K) return; const i = D.n++, c = m.color.getHex(), t = [c >> 16, c >> 8 & 255, c & 255]; D.cell.set(m, i);
+      t.forEach((v, k) => { D.mat.map.image.data[i * 4 + k] = v; }); D.mat.roughnessMap.image.data.set([255, m.roughness * 255, m.metalness * 255], i * 4); D.mat.map.needsUpdate = D.mat.roughnessMap.needsUpdate = true;
+    }
+    const i = D.cell.get(m), g = o.geometry = o.geometry.clone(), n = g.attributes.position.count, uv = new Float32Array(n * 2);
+    for (let k = 0; k < n; k++) { uv[k * 2] = (i % K + 0.5) / K; uv[k * 2 + 1] = (Math.floor(i / K) + 0.5) / K; }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); o.material = D.mat;
+  });
+}
+// the see-through panes of one thing (film, fence) as one mesh; they are kept out of mergeByMaterial
+function weld(g, mat) {
+  const list = g.children.filter(o => o.isMesh && o.material === mat); if (list.length < 2) return;
+  const m = new THREE.Mesh(mergeGeometries(list.map(o => { o.updateMatrix(); return (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix); })), mat);
+  m.renderOrder = list[0].renderOrder; m.userData.keep = true; list.forEach(o => g.remove(o)); g.add(m);
+}
+const face = (x, y, tx, ty) => Math.atan2(x - tx, ty - y);                                  // heading at (x, y) to look at (tx, ty)
+// two people talking, a at (x, y), b at (x2, y2)
+function chat(g, x, y, x2, y2, z, o = {}) {
+  person(g, x, y, z, M.kurta, false, { variant: 'talking', heading: face(x, y, x2, y2), seed: 1, ...o }); person(g, x2, y2, z, M.kurta, false, { variant: 'standing', heading: face(x2, y2, x, y), seed: 2, ...o });
+}
+const roses = (g, list, z, scale = 1) => list.forEach(([x, y], i) => place(g, 'shrub', x, y, z, { variant: 'roses', heading: i * 2.4, scale: scale * (0.9 + (i % 3) * 0.1) }));
 
 // 9 ft brick wall with plaster coping and pilasters every ~20 ft (same as the compound wall)
 export function wall(parent, a, b, h = 9) {
@@ -80,12 +106,7 @@ export function wall(parent, a, b, h = 9) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.floor(L / 20));
   for (let i = 1; i < k; i++) { const t = i / k, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; box(parent, x - 0.9, y - 0.9, x + 0.9, y + 0.9, h + 0.8, M.brick); }
 }
-export function lamp(parent, x, y, face = 'E', h = 22) {
-  cyl(parent, x, y, 0.3, h, M.steel, 0, 8);
-  const d = { E: [1, 0], W: [-1, 0], N: [0, 1], S: [0, -1] }[face];
-  box(parent, Math.min(x, x + d[0] * 4) - .25, Math.min(y, y + d[1] * 4) - .25, Math.max(x, x + d[0] * 4) + .25, Math.max(y, y + d[1] * 4) + .25, 0.4, M.steelDark, h - 0.4);
-  box(parent, x + d[0] * 4 - 0.8, y + d[1] * 4 - 0.5, x + d[0] * 4 + 0.8, y + d[1] * 4 + 0.5, 0.35, BM().lamp, h - 0.8);
-}
+export function lamp(parent, x, y, face = 'E', h = 22) { place(parent, 'lamp', x, y, 0, { height: h + 0.4, heading: { E: -Math.PI / 2, W: Math.PI / 2, N: 0, S: Math.PI }[face] }); }
 // v32: motorised sliding gate — one leaf on a ground track, shown open, parked behind the wall beside the opening (nothing swings
 // into the road). axis 'x': the wall runs along x at y = c; 'y': along y at x = c. s1–s2 = clear opening between the pillar faces;
 // off = signed offset of the track from the wall line; park = −1 / +1 = the side the leaf parks on.
@@ -151,7 +172,7 @@ export function build(scene) {
   smartFarms(onK);
   smartFarmWest(on);
   greenBelt(on);
-  mergeByMaterial(on); mergeByMaterial(onK);
+  onePaint(on); onePaint(onK); mergeByMaterial(on); mergeByMaterial(onK);
   return g;
 }
 
@@ -163,8 +184,7 @@ function existingSurroundings(ctx) {
   label(ctx, 'Existing street', 545, -346, 1, 'road', 2);
   const H = [[560, -530, 598, -495, 11], [604, -528, 640, -488, 21], [566, -585, 600, -548, 11], [606, -592, 640, -552, 21], [470, -632, 505, -604, 11], [520, -640, 552, -610, 11]];
   H.forEach(([x1, y1, x2, y2, h], i) => {
-    box(ctx, x1, y1, x2, y2, h, i % 2 ? M.house : M.plaster); box(ctx, x1 - .3, y1 - .3, x2 + .3, y2 + .3, 2.4, M.plaster, h);
-    waterTank(ctx, x2 - 5, y2 - 5, h + 2.4);
+    place(ctx, 'house', (x1 + x2) / 2, (y1 + y2) / 2, 0, { variant: h > 15 ? 'two storey' : 'one storey', heading: Math.PI, scale: Math.min(0.95, (x2 - x1 + 2) / 38.5), tint: [0xffffff, 0xf4e8d6, 0xe8eee8][i % 3] });
     segBox(ctx, [x1 - 6, y1 - 8], [x2 + 6, y1 - 8], 0.75, 5, M.brick); segBox(ctx, [x1 - 6, y1 - 8], [x1 - 6, y2 + 2], 0.75, 5, M.brick); segBox(ctx, [x2 + 6, y1 - 8], [x2 + 6, y2 + 2], 0.75, 5, M.brick);
   });
   const r = rng(281), tl = [];
@@ -202,6 +222,8 @@ function roadsAndLinks(on) {
   const ag = new THREE.ShapeGeometry(new THREE.Shape([[-1.2, -4], [1.2, -4], [1.2, 0], [3, 0], [0, 4.5], [-3, 0], [-1.2, 0]].map(([a, b]) => new THREE.Vector2(a, b)))); ag.rotateX(-Math.PI / 2);
   [[330, -62, 'W'], [250, -62, 'W'], [290, -50, 'E'], [213.5, -20, 'N'], [201.5, -20, 'S'], [186, 8, 'W']].forEach(([x, y, d]) => { const a = new THREE.Mesh(ag, M.whitePaint); a.position.copy(P(x, y, 0.28)); a.rotation.y = { N: 0, W: Math.PI / 2, S: Math.PI, E: -Math.PI / 2 }[d]; rg.add(a); });
   roundabout(rg);
+  [[201.5, -34], [213.6, -52], [201.7, -150], [213.4, -238]].forEach(([x, y]) => decal(rg, x, y, 8, 44, 'tracks', 0, 0.25)); [[262, -50.4], [334, -340.5]].forEach(([x, y]) => decal(rg, x, y, 8, 44, 'tracks', Math.PI / 2, 0.25));
+  decal(rg, 213.4, -84, 12, 8, 'paddy', 0.3, 0.25); decal(rg, 199.5, -29, 14, 9, 'paddy', 1.2, 0.25);     // spilt where trolleys turn
   // v37 (Saad): footpaths on both sides of the second street (houses side to the guard post + gate, farms side to the gate);
   // v40: they start where the roundabout ends
   footpath(rg, { x1: 232, y1: -334, x2: 438.5, y2: -329 }, ['S'], FOOTPATH_CARD);
@@ -227,25 +249,27 @@ function backGate(on) {
   box(bg, 424, -40, 436, -30, 9, M.house); box(bg, 423.6, -40.4, 436.4, -29.6, 0.6, M.slab, 9); box(bg, 430, -40.2, 434, -40, 4, M.glass, 3.5);
   box(bg, 435.5, -67.5, 436.8, -66.2, 4, M.yellow); for (let i = 0; i < 4; i++) box(bg, 435.8, -66 + i * 2.6, 436.3, -63.4 + i * 2.6, 0.4, i % 2 ? M.whitePaint : M.trimRed, 3.6);
   // weighbridge 2: 80 t pit-type platform in the inbound (south) lane, cabin on the flour-yard side
-  const pf = { x1: 360, y1: -67, x2: 420, y2: -57 };
-  slab(bg, [[pf.x1, pf.y1], [pf.x2, pf.y1], [pf.x2, pf.y2], [pf.x1, pf.y2]], 0.42, M.steel);
-  box(bg, pf.x1, pf.y2, pf.x2, pf.y2 + 0.6, 0.8, M.yellow); box(bg, pf.x1, pf.y1 - 0.6, pf.x2, pf.y1, 0.8, M.yellow);
-  for (let x = pf.x1 + 10; x < pf.x2; x += 10) box(bg, x - .15, pf.y1 + .2, x + .15, pf.y2 - .2, 0.47, M.steelDark, 0, false);
-  box(bg, 404, -82, 416, -71, 10, M.cabin); box(bg, 403, -83, 417, -70, 0.5, M.trimRed, 10); box(bg, 406, -70.1, 414, -69.9, 4, M.glass, 4);
-  truck(bg, 390, -62, Math.PI / 2, true);
+  place(bg, 'weighbridge', 390, -62, -0.7, { variant: 'cabin to the right' });                                                         // sunk: its deck is 1.1 ft high, this one is a pit type
+  truck(bg, 390, -62, Math.PI / 2, true, { z: 0.39 });
   // v32: trolley waiting lane moved to the south side of the link, in front of the silos (10 bays, nose-out onto the link)
   const TL = BACK.trolleys;
   for (let i = 0; i <= 10; i++) { const x = TL.x1 + i * 16; box(bg, x - .2, TL.y1, x + .2, TL.y2, 0.05, M.whitePaint, 0.25, false); }
-  [0, 1, 2, 4, 5, 7, 8, 9].forEach(i => tractor(bg, TL.x1 + 8 + i * 16, -76.5, 0, true, 0));
+  [0, 1, 2, 4, 5, 7, 8, 9].forEach(i => tractor(bg, TL.x1 + 8 + i * 16, -76.5, 0, true, 0, { z: 0.22 }));
+  chat(bg, 282.6, -74, 285.4, -75, 0.22); chat(bg, 333.4, -79, 331, -77, 0.22);                              // farmers waiting their turn, in the two empty bays
+  [[284, -86], [332, -90], [316, -73]].forEach(([x, y], i) => decal(bg, x, y, 5, 5, 'oil', i, 0.22)); decal(bg, 300, -93, 12, 7, 'paddy', 0.4, 0.22);
+  decal(bg, 428, -61, 8, 24, 'tracks', Math.PI / 2, 0.25); decal(bg, 345, -61.5, 8, 30, 'tracks', Math.PI / 2, 0.25); decal(bg, 353, -55, 14, 10, 'dust', 0, 0.25);
   // v32: the east block's solar shed re-erected over the old trolley lane, the QC lab under it
   solarShedQc(bg);
   // drivers' shed (charpais, tea), washrooms
   [[368, -20], [383, -20], [398, -20], [368, -4], [383, -4], [398, -4]].forEach(([x, y]) => box(bg, x - .3, y - .3, x + .3, y + .3, 10, M.steel));
   const rf = box(bg, 366, -22, 400, -2, 0.4, M.roof, 10.3); rf.rotation.x = -0.04;
-  [[372, -12], [380, -12], [390, -12]].forEach(([x, y]) => { box(bg, x - 1.6, y - 3, x + 1.6, y + 3, 1.8, M.wood); });
+  [[372, -12], [380, -12], [389, -12]].forEach(([x, y], i) => place(bg, 'charpai', x, y, 0.22, { variant: i === 1 ? 'with bedding' : 'plain', heading: Math.PI / 2 }));
   box(bg, 394, -18, 399, -8, 3.2, M.wood); cyl(bg, 396.5, -10, 0.8, 1.2, M.steel, 3.2, 10);
   box(bg, 368, -40, 382, -28, 9, M.brick); box(bg, 367.6, -40.4, 382.4, -27.6, 0.5, M.slab, 9);
-  person(bg, 376, -14, 0.22, M.kurta2); person(bg, 386, -10, 0.22); person(bg, 430, -50, 0.22, M.kurta3);
+  // two drivers sit facing each other, the tea man stands behind his counter, the guard watches the street
+  person(bg, 372.8, -13, 0.22, M.kurta, false, { variant: 'sitting', heading: -Math.PI / 2, near: true, seed: 2 }); person(bg, 379.2, -11, 0.22, M.kurta, false, { variant: 'sitting', heading: Math.PI / 2, near: true, seed: 3 });
+  person(bg, 396.5, -6, 0.22, M.kurta, false, { variant: 'standing', heading: Math.PI, near: true, seed: 1 });
+  person(bg, 431, -46.5, 0.25, M.kurta, false, { model: 'guard', variant: 'standing', heading: -Math.PI / 2 });
   label(bg, 'Back gate', 440, -56, 22, 'major', 1);
   label(bg, 'Weighbridge 2', 390, -62, 14, '', 2);
   label(bg, 'Trolley waiting lane · 10', 308, -86, 12, '', 2);
@@ -270,8 +294,9 @@ function solarShedQc(parent) {
   box(so, 223.5, -11, 233.5, -3, 9, M.brick); box(so, 223.1, -11.4, 233.9, -2.6, 0.5, M.slab, 9);  // inverter room
   // shaded parking for the gate, weighbridge and lab staff: 7 car bays against the wall, motorbikes at the west end
   for (let i = 0; i <= 7; i++) { const x = 236 + i * 9.5; box(so, x - .2, -21, x + .2, -3.5, 0.05, M.whitePaint, 0.25, false); }
-  [[240.75, 0xffffff], [250.25, 0x2b2f36], [269.25, 0x9aa3a8], [288.25, 0x7a1f1f]].forEach(([x, c]) => car(so, x, -12, 0, c));
-  for (let y = -37; y < -24; y += 2.4) { box(so, 225, y - .35, 230.5, y + .35, 1.9, M.darkMetal, 0.25); box(so, 226.6, y - .45, 228.4, y + .45, 0.7, M.trimRed, 2.1); }
+  [[299, 0xffffff], [250.25, 0x2b2f36], [269.25, 0x9aa3a8], [288.25, 0x7a1f1f]].forEach(([x, c]) => car(so, x, -12, 0, c, { z: 0.22 }));   // bays without a post in them
+  for (let i = 0; i < 5; i++) place(so, 'motorbike', 228, -37.5 + i * 2.9, 0.22, { heading: Math.PI / 2 + (i % 2) * 0.08, seed: i });
+  decal(so, 276, -28, 9, 30, 'tracks', Math.PI / 2, 0.22); decal(so, 259.5, -11, 4, 4, 'oil', 0, 0.22);
   // QC lab: single storey under the panels, door + canopy on the south towards weighbridge 2, grain probe reaching over the scale
   const ql = new THREE.Group(); ql.name = 'qcLabBack'; so.add(ql);
   const L = BACK.qcLab;
@@ -281,12 +306,12 @@ function solarShedQc(parent) {
   box(ql, 314, -17, 360, -14.6, 3, M.labBench, 0.2);
   [318, 324, 330, 342, 348, 354].forEach(x => box(ql, x, -16.6, x + 2.2, -15, 1.4, M.machine, 3.2));
   box(ql, 314, -35, 316.5, -20, 3, M.labBench, 0.2); box(ql, 356, -32, 360, -22, 6.5, M.steel, 0.2);
-  box(ql, 331, -30, 339, -26, 2.6, M.wood, 0.2); person(ql, 335, -32, 0.2, M.kurta2);
-  [[362, -32], [362, -25]].forEach(([x, y]) => box(ql, x - .2, y - 1.6, x + 1.4, y + 1.6, 2.2, M.whitePaint, 0.2));   // AC units at its east wall
+  box(ql, 331, -30, 339, -26, 2.6, M.wood, 0.2); person(ql, 335, -32, 0.8, M.kurta, false, { variant: 'standing', heading: 0, near: true, seed: 2 }); person(ql, 325, -18.4, 0.8, M.kurta, false, { variant: 'standing', heading: 0, near: true, seed: 3 });
+  [-34, -29].forEach(y => acUnit(ql, 362.2, y, 0.22, { heading: -Math.PI / 2 }));                    // AC units at its east wall
   cyl(ql, 365, -43.2, 0.6, 16, M.steelBlue, 0, 10); strut(ql, [365, -43.2, 15.4], [372, -62, 15.4], 0.6, M.steelBlue); strut(ql, [372, -62, 15], [372, -62, 6], 0.25, M.steel);
   tag(ql, L, QC_CARD);
   label(ql, 'QC lab (under the solar shed)', 337, -26, 14, '', 1);
-  person(so, 262, -26, 0.22, M.kurta3);
+  person(so, 262, -26, 0.22, M.kurta, false, { variant: 'walking', heading: -Math.PI / 2, walk: { a: [240, -26], b: [306, -26], speed: 4 } });
   tag(so, S, SOLAR_SHED_CARD);
   label(so, 'Solar shed (from the east block)', 280, -22, 24, '', 1);
 }
@@ -309,7 +334,7 @@ function riceBlock(on) {
   const L = BACK.laneExt, ln = new THREE.Group(); ln.name = 'dryingSouthLane'; rE.add(ln);
   slabR(ln, L, 0.24, M.concrete);
   box(ln, L.x1, L.y1 - 0.4, L.x2, L.y1, 0.6, M.stone, 0, false);                                      // kerb on the farm side
-  tractor(ln, 64, -202, Math.PI / 2, true, 0);
+  tractor(ln, 64, -202, Math.PI / 2, true, 0, { z: 0.24 }); decal(ln, 120, -201.5, 8, 44, 'tracks', Math.PI / 2, 0.24); decal(ln, 150, -198, 14, 8, 'paddy', 0.2, 0.24);
   tag(ln, L, LANE_EXT_CARD);
   label(ln, 'Lane along the drying floor’s south edge', 120, -202, 2, 'road', 2);
   // ---- belt: tipping pit on the drying floor's north edge → screw → bucket elevator → enclosed gallery at 25 ft over the back lane and up the
@@ -321,6 +346,8 @@ function riceBlock(on) {
   box(bl, 38, -39, 54, -27, 0.35, M.roof, 12.1);                                                 // canopy over the pit
   box(bl, 45.5, -28, 46.5, -16, 1, M.steelDark, 0.6);                                          // screw from the pit to the elevator
   elevator(bl, 46, -14, 30);
+  place(bl, 'paddyheap', 46, -33, 0.38, { scale: [0.55, 0.45, 0.5] }); decal(bl, 46, -41, 16, 8, 'paddy', 0, 0.3); decal(bl, 56, -32, 7, 12, 'paddy', 0.3, 0.3);   // dried paddy pushed onto the grate
+  person(bl, 43.6, -41.2, 0.3, M.kurta, true, { variant: 'shovelling', heading: 0 }); person(bl, 50, -42, 0.3, M.kurta, true, { variant: 'raking', heading: 0.2, seed: 2 });
   box(bl, 45.6, -14, 47.4, 84, 2.4, M.steelGreen, 25);
   [-4, 24, 54].forEach(y => { box(bl, 43.6, y - .4, 44.4, y + .4, 24.4, M.steelDark); box(bl, 43.6, y - .35, 47.4, y + .35, 0.6, M.steelDark, 24.4); });
   strut(bl, [46.5, 83.5, 25.5], [40, 91.5, 6], 1.3, M.steelGreen);
@@ -328,40 +355,36 @@ function riceBlock(on) {
   label(bl, 'Belt to the saila intake', 46, 40, 30, '', 2);
 }
 
-// ---- drying floor: concrete, drains on both long edges, paddy spread in bays, heaps under tarps (v44: laid out from D, any width)
+// ---- drying floor: concrete, drains on both long edges. North to south: strips of paddy drying (some raked into rows), then a band along the
+// south edge where trolleys tip wet paddy in heaps; dried paddy is bagged at the north-east corner (v44: laid out from D, any width)
 export function dryingFloor(parent, D, card, text = 'Drying floor · all the drying') {
   const df = new THREE.Group(); df.name = 'dryingFloor'; parent.add(df);
   slabR(df, D, 0.3, M.concrete);
   box(df, D.x1, D.y1, D.x1 + 1, D.y2, 0.35, M.steelDark, 0, false); box(df, D.x2 - 1, D.y1, D.x2, D.y2, 0.35, M.steelDark, 0, false);   // drains
-  const r = rng(44), top = D.y2 - 14, bot = D.y1 + 10;                                   // (top clear of the tipping pit)
-  for (let x = D.x1 + 5, k = 0; x + 10 < D.x2 - 4; x += 14, k++) {                              // spread paddy in bays, some cut short (raked up)
-    const y1 = k % 3 === 2 ? bot + (top - bot) * (0.3 + r() * 0.3) : bot, y2 = k % 4 === 1 ? top - (top - bot) * (0.2 + r() * 0.2) : top;
-    if (k % 5 !== 3) box(df, x, y1, x + 10, y2, 0.35, M.paddy, 0.3, false);
+  const r = rng(44), top = D.y2 - 16, bot = D.y1 + 34, strips = [], heap = (x, y, k, i) => place(df, 'paddyheap', x, y, 0.3, { heading: i * 1.9, seed: i, scale: [k, k * 0.95, k] });   // (top clear of the tipping pit)
+  for (let x = D.x1 + 10, k = 0; x + 5 < D.x2 - 12; x += 14, k++) {                              // the last 16 ft on the east stay free as the trolley lane
+    const y1 = k % 3 === 1 ? bot + (top - bot) * (0.1 + r() * 0.25) : bot, rows = k % 5 === 2, y2 = k % 4 === 3 ? top - (top - bot) * (0.1 + r() * 0.2) : rows ? top - 5 : top, n = Math.max(1, Math.round((y2 - y1) / 12)), d = (y2 - y1) / n;
+    for (let i = 0; i < n; i++) {
+      const y = y1 + (i + 0.5) * d;
+      if (rows) [-2.6, 2.6].forEach((dx, q) => place(df, 'paddyheap', x + dx, y, 0.3, { variant: 'windrow', heading: Math.PI / 2, seed: i + q, scale: [d / 12.2, 0.9, 0.95] }));
+      else place(df, 'paddyheap', x, y, 0.3, { variant: 'spread', heading: i % 2 ? Math.PI : 0, seed: 1 + i % 2, scale: [0.88, 1, d / 11.8], tint: [0xffffff, 0xf6ecd8, 0xfff8ea][k % 3] });
+    }
+    strips.push([x, y1, y2, rows]);
   }
-  const W = D.x2 - D.x1, H = D.y2 - D.y1;
-  [[0.2, 0.15], [0.55, 0.12], [0.8, 0.4], [0.35, 0.7], [0.7, 0.85]].forEach(([fx, fy]) => { const x = D.x1 + W * fx, y = D.y2 - H * fy; box(df, x - 4, y - 6, x + 4, y + 6, 2.6, M.paddy, 0.3); box(df, x - 4.4, y - 6.4, x + 4.4, y + 6.4, 0.3, M.tarp, 2.9); });
-  [[0.15, 0.45, M.kurta], [0.45, 0.6, M.kurta3], [0.6, 0.3, M.kurta2], [0.85, 0.65, M.kurta]].forEach(([fx, fy, m]) => person(df, D.x1 + W * fx, D.y2 - H * fy, 0.3, m, true));
-  tractor(df, D.x2 - 7, D.y1 + H * 0.5, 0, true, 0.35); tractor(df, D.x1 + W * 0.3, D.y1 + 18, Math.PI / 2, true, 0.35);
+  const mid = D.y1 + 15, W = D.x2 - D.x1, xt = D.x1 + W * 0.3;                                    // the tipping band
+  tractor(df, xt, mid, Math.PI / 2, true, 0.35); heap(xt + 21.5, mid, 0.72, 1);
+  heap(xt + 42, mid + 5, 0.85, 2); heap(xt + 53, mid - 4, 0.7, 3); decal(df, xt + 32, mid, 40, 20, 'paddy', 0, 0.3);
+  person(df, xt + 36.5, mid + 9, 0.3, M.kurta, true, { variant: 'shovelling', heading: face(0, 4, 5.5, 0) });
+  tractor(df, D.x2 - 9, D.y1 + (D.y2 - D.y1) * 0.5, Math.PI, true, 0); decal(df, D.x2 - 9, (D.y1 + D.y2) / 2 + 34, 8, 44, 'tracks', 0, 0.3); decal(df, D.x2 - 30, D.y1 + 9, 8, 40, 'tracks', Math.PI / 2, 0.3);
+  // people turn the paddy, each in the middle of a strip, looking along it
+  [[1, 0.35, 0], [4, 0.6, 1], [6, 0.3, 0], [7, 0.75, 1]].forEach(([k, f, back], i) => { const t = strips[k]; if (t && !t[3]) person(df, t[0], t[1] + (t[2] - t[1]) * f, 0.42, M.kurta, true, { heading: back ? Math.PI : 0, seed: i }); });
+  if (strips[2]) person(df, strips[2][0], strips[2][1] + (strips[2][2] - strips[2][1]) * 0.45, 0.3, M.kurta, true, { heading: Math.PI, seed: 2 });   // between the two rows
+  // bagging corner
+  const bx = D.x2 - 22, by = D.y2 - 7; heap(bx - 9, by, 0.5, 4); decal(df, bx - 6, by - 1, 18, 11, 'paddy', 0, 0.3);
+  [[0, 0], [6, 1], [12, 0]].forEach(([dx, dy], i) => place(df, 'sacks', bx + dx, by + dy, 0.3, { variant: i < 2 ? 'jute pallet stack' : 'jute small pile', seed: i }));
+  person(df, bx - 3.4, by - 3.4, 0.3, M.kurta, true, { variant: 'carrying', heading: face(-3.4, -3.4, 0, 0) });
   tag(df, D, card);
   label(df, text, (D.x1 + D.x2) / 2, (D.y1 + D.y2) / 2, 4, 'major', 1);
-}
-
-// ---- paddy godown: 100 ft wide PEB, 24 ft eaves, ridge north–south, doors east onto the drying floor + both ends (v40: length from G)
-export function paddyGodown(parent, G, card, cap) {
-  const gd = new THREE.Group(); gd.name = 'paddyGodown'; parent.add(gd);
-  const L = G.y2 - G.y1, n = L > 200 ? 24 : 17;
-  gableShed(gd, G, { eave: 24, rise: 8, wall: M.cladWhite, roof: M.roofWhite, trim: M.trimRed, cut: true, frames: n, axis: 'y' });
-  const east = L > 200 ? [-85, -148, -211] : [-72, -120, -168];
-  [...east.map(y => [108, y, 'E']), [58, G.y2, 'N'], [58, G.y1, 'S']].forEach(([x, y, f]) => shutter(gd, x, y, f, 14, 16, true, true));
-  const stack = (x1, y1, x2, y2, h) => { box(gd, x1, y1, x2, y2, 0.5, M.pallet, 0.3); box(gd, x1 + .2, y1 + .2, x2 - .2, y2 - .2, h, M.bags, 0.8); };
-  const cols = [[11, 30], [33, 52], [64, 83], [86, 105]];
-  const rows = [[-52, -28], [-79, -55], [-115, -91], [-142, -118], [-178, -154], [-205, -181], [-241, -217], [-262, -244]].filter(([y1]) => y1 > G.y1 + 2);
-  const hs = [13, 14.5, 12, 14, 15, 13, 14.5, 12.5];
-  rows.forEach(([y1, y2], i) => cols.forEach(([x1, x2], j) => { if (i === 0 && j === 1) return; stack(x1, y1, x2, y2, hs[(i + j) % hs.length]); }));
-  box(gd, 40, -36, 52, -27, 3.5, M.steelGreen, 0.3); hopper(gd, 46, -31.5, 3.8, 10, 7, 2, 2, 0.01, M.steelDark);   // bag-tipping hopper by the north door
-  person(gd, 55, -40, 0.3); person(gd, 60, -120, 0.3, M.kurta2);
-  tag(gd, G, card);
-  label(gd, 'Paddy godown · ' + cap, 58, (G.y1 + G.y2) / 2, 34, 'major', 1);
 }
 
 // ---------- block 3: flour side — 4 wheat silos, intake, bridge conveyor to the mill, truck bays, wall behind them ----------
@@ -371,16 +394,8 @@ function flourBlock(on) {
   slabR(fb, Y, 0.22, M.concrete);
   // ---- silos
   const sg = new THREE.Group(); sg.name = 'wheatSilos'; fb.add(sg);
-  const XS = [252, 299, 346, 393], SY = -126, R = 18, H = 46;                                       // v32: 4 ft further south (was −122) for the trolley lane
-  XS.forEach(x => {
-    const f = new THREE.Mesh(new THREE.CylinderGeometry(R + 1, R + 1, 1.5, 48), M.slab); f.position.copy(P(x, SY, 0.75)); f.receiveShadow = true; sg.add(f);
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 48, 1, true), BM().silo); c.position.copy(P(x, SY, 1.5 + H / 2)); c.castShadow = true; c.receiveShadow = true; sg.add(c);
-    [10, 20, 30, 40].forEach(z => { const ring = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.15, R + 0.15, 0.5, 48, 1, true), M.steel); ring.position.copy(P(x, SY, 1.5 + z)); sg.add(ring); });
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(R + 0.5, 8, 48), M.stainless); roof.position.copy(P(x, SY, 1.5 + H + 4)); roof.castShadow = true; sg.add(roof);
-    box(sg, x - .3, SY - R - 0.9, x + .3, SY - R - 0.3, H + 6, M.steelDark);                      // ladder spine on the south side
-    for (let z = 4; z < H; z += 3) box(sg, x - .8, SY - R - 0.8, x + .8, SY - R - 0.5, 0.15, M.steelDark, z);
-    box(sg, x - .6, SY - .6, x + .6, SY + .6, 2.5, M.steelDark, 1.5 + H + 7.5);
-  });
+  const XS = [252, 299, 346, 393], SY = -126;                                       // v32: 4 ft further south (was −122) for the trolley lane
+  XS.forEach(x => place(sg, 'silo', x, SY, 0.2, { heading: Math.PI, scale: [1.111, 1.262, 1.111] }));      // cap just under the gallery at 57 ft, door + ladder to the south
   box(sg, 234, SY - 1.3, 430, SY + 1.3, 2.6, M.steelGreen, 57);                                   // top conveyor gallery
   railRect(sg, 234, SY - 1.3, 430, SY + 1.3, 59.6, M.railGreen, 'SN');
   elevator(sg, 430, SY, 66, { platform: 2.5 });
@@ -390,7 +405,9 @@ function flourBlock(on) {
   for (let x = 413; x < 428; x += 1.5) box(sg, x - .1, -159.5, x + .1, -148.5, 0.32, M.steel, 0, false);
   [[410, -166], [430, -166], [410, -142], [430, -142]].forEach(([x, y]) => box(sg, x - .35, y - .35, x + .35, y + .35, 18, M.steel));
   const cr = box(sg, 408, -168, 432, -140, 0.4, M.roof, 18.2); cr.rotation.z = 0.03;
-  truck(sg, 420, -176, Math.PI, true);
+  truck(sg, 420, -176, Math.PI, true, { z: 0.22 });
+  place(sg, 'paddyheap', 420, -153.5, 0.3, { scale: [0.6, 0.35, 0.5] }); decal(sg, 420, -146, 18, 9, 'paddy', 0, 0.22); decal(sg, 407, -157, 8, 14, 'paddy', 0.4, 0.22); decal(sg, 420, -188, 8, 26, 'tracks', 0, 0.22);
+  person(sg, 411.4, -152, 0.22, M.kurta, true, { variant: 'shovelling', heading: -Math.PI / 2 }); person(sg, 427, -163.5, 0.22, M.kurta, false, { variant: 'standing', heading: face(427, -163.5, 420, -155) });   // one at the grate, one watching the load run out
   // bridge conveyor from the elevator head over the link road and the bran store into the mill's cleaning floor
   strut(sg, [430, SY + 4, 64], [410, 29, 56], 3, M.steelGreen);
   [-74, -22].forEach(y => { const t = (y - SY - 4) / (29 - SY - 4), x = 430 - 20 * t, z = 64 - 8 * t; box(sg, x - .6, y - .6, x + .6, y + .6, z - 1.5, M.steelGreen); });
@@ -401,9 +418,10 @@ function flourBlock(on) {
   const BY = BACK.bays;
   for (let i = 0; i <= 12; i++) { const x = BY.x1 + i * 15; box(tb, x - .25, BY.y1, x + .25, BY.y2, 0.05, M.whitePaint, 0.22, false); }
   box(tb, BY.x1, BY.y1 + 0.5, BY.x2, BY.y1 + 1.2, 0.6, M.yellow, 0.22);                         // wheel stops
-  [1, 2, 4, 7, 9, 10].forEach(i => truck(tb, BY.x1 + i * 15 + 7.5, -208, 0, i % 3 === 0));
+  [1, 2, 4, 7, 9, 10].forEach(i => truck(tb, BY.x1 + i * 15 + 7.5, -208, 0, i % 3 === 0, { z: 0.22 }));
+  [[278.5, -206], [323.5, -214], [308.5, -204], [399, -210]].forEach(([x, y], i) => decal(tb, x, y, 4.5, 4.5, 'oil', i, 0.22)); [263.5, 338.5, 278.5].forEach((x, i) => decal(tb, x, -183 + i, 8, 30, 'tracks', 0.05 * i, 0.22));
   wall(tb, [220.4, -230.5], [439.4, -230.5]);
-  person(tb, 300, -182, 0.22); person(tb, 345, -180, 0.22, M.kurta2);
+  chat(tb, 306, -196, 308.6, -194.6, 0.22); person(tb, 344.6, -198, 0.22, M.kurta2, false, { heading: face(344.6, -198, 338.5, -197) });   // drivers in an empty bay, a helper by his truck
   tag(tb, { x1: 220, y1: -231, x2: 440, y2: -140 }, BAYS_CARD);
   label(tb, 'Flour truck bays · 12', 316, -208, 16, 'major', 1);
   label(tb, 'Wall behind the bays', 330, -230.5, 11, '', 2);
@@ -428,9 +446,12 @@ export function flatsBlock(parent, D, flag, sx = D ? 418 : 396, info = FLATS_CAR
   [359 + D, 365 + D].forEach(x => { box(fl, x - .05, -262.1, x + .05, -261.9, 6, M.steel, 3); box(fl, x - .9, -262.6, x + .9, -261.4, 0.2, M.trimRed, 2.8); });
   box(fl, 380 + D, -252, 384 + D, -248, 6, M.yellow, 0.3); strut(fl, [382 + D, -252, 6.3], [382 + D, -264, 0.8], 1.6, M.trimRed);
   box(fl, sx, -262, sx + 1, -261, 1.2, M.steel, 0.3); const ss = box(fl, sx - 6, -261.8, sx + 7, -261.2, 0.3, M.tarpGreen, 1.5); ss.rotation.z = 0.12;
-  [[254 + D, -268], [290 + D, -268], [416, -268]].forEach(([x, y]) => { box(fl, x - 2.5, y - .6, x + 2.5, y + .6, 0.3, M.wood, 1.5); box(fl, x - 2.5, y - .6, x + 2.5, y - .4, 1.3, M.wood, 1.8); });
+  [[254 + D, -268], [290 + D, -268], [416, -268]].forEach(([x, y]) => { box(fl, x - 2.5, y - .6, x + 2.5, y + .6, 0.3, M.wood, 1.5); box(fl, x - 2.5, y - .6, x + 2.5, y - .4, 1.3, M.wood, 1.8); [-2, 2].forEach(d => box(fl, x + d - .15, y - .5, x + d + .15, y + .5, 1.3, M.steelDark, 0.2)); });
   trees(fl, [[350 + D, -240, 0.4, 0], [320 + D, -270, 0.34, 0]], 53 + D);
-  person(fl, 362 + D, -256, 0.3, M.kurta2); person(fl, 300 + D, -264, 0.3); person(fl, 386 + D, -258, 0.3, M.kurta3);
+  // two mothers by the swings and the slide, a man on the bench, one off shift on his charpai
+  person(fl, 362 + D, -255, 0.34, M.kurta, false, { model: 'woman', variant: 'standing', heading: Math.PI, seed: 1 }); person(fl, 387.5 + D, -257, 0.34, M.kurta, false, { model: 'woman', variant: 'standing', heading: Math.PI / 2, seed: 2 });
+  person(fl, 291 + D, -267.13, 0.1, M.kurta, false, { variant: 'sitting', heading: 0, seed: 3 }); person(fl, 312 + D, -263, 0.24, M.kurta, false, { variant: 'walking', heading: Math.PI / 2 });
+  place(fl, 'charpai', 268 + D, -271.5, 0.24, { variant: 'with bedding' }); person(fl, 269 + D, -271, 0.24, M.kurta, false, { variant: 'sitting', heading: 0, seed: 1 });
   label(fl, 'moved from the mill front', 284 + D, -246, 32, '', 2);
   label(fl, 'Play area', 390 + D / 2, -256, 8, '', 2);
 }
@@ -446,7 +467,8 @@ function housesRow(on) {
     segBox(hg, [x0, YF], [x0, YB], 0.75, 6, M.brick);
     houseUnit(hg, x0, i);
   }
-  person(hg, 290, -331.5, 0.5, M.kurta2); person(hg, 352, -331, 0.5);
+  person(hg, 290, -330.8, 0.5, M.kurta, false, { variant: 'walking', heading: Math.PI / 2, walk: { a: [398, -330.8], b: [250, -330.8], speed: 4 } });
+  person(hg, 352, -332, 0.5, M.kurta, false, { model: 'woman', variant: 'walking', heading: -Math.PI / 2 });
   tag(hg, BACK.housesExt, HOUSES_CARD);
   label(hg, 'Houses · 6 (on the second street)', 330, -302, 36, 'major', 1);
   cornerGarden(hg, 0);
@@ -461,10 +483,11 @@ export function cornerGarden(parent, dx = 0, card = CORNER_CARD) {
   slab(cg, [[231.5, YF], [235.5, YF], [235.5, -296], [231.5, -296]], 0.36, M.slab);                         // path from the footpath to a bench
   slab(cg, [[225, -300], [242, -300], [242, -292], [225, -292]], 0.36, M.slab);
   [[C.x1 + .4, YF, 231.5, YF + 1.2], [235.5, YF, C.x2 - .4, YF + 1.2], [C.x1 + .4, YF, C.x1 + 1.6, YB]].forEach(([a, b, c, d]) => box(cg, a, b, c, d, 2.4, M.hedge, 0.3));   // low hedges, street + main road
-  box(cg, 228, -298.6, 234, -297.4, 0.3, M.wood, 1.5); box(cg, 228, -297.6, 234, -297.4, 1.3, M.wood, 1.8);   // bench
-  box(cg, 237, -318, 245, -312, 0.9, M.flowers, 0.3, false); box(cg, 223, -318, 229, -312, 0.9, M.flowers, 0.3, false);
+  box(cg, 228, -298.6, 234, -297.4, 0.3, M.wood, 1.5); box(cg, 228, -297.6, 234, -297.4, 1.3, M.wood, 1.8); [228.6, 233.4].forEach(x => box(cg, x - .15, -298.5, x + .15, -297.5, 1.3, M.steelDark, 0.2));   // bench
+  box(cg, 237, -318, 245, -312, 0.3, M.bedSoil, 0.3, false); box(cg, 223, -318, 229, -312, 0.3, M.bedSoil, 0.3, false);
+  roses(cg, [[238.6, -316.6], [241, -313.4], [243.4, -316.4], [224.4, -316.4], [227.4, -315.6], [225.6, -313.2]], 0.5, 0.75);
   trees(cg, [[227, -287, 0.5, 0], [241, -284, 0.42, 0]], 72);
-  person(cg, 238, -296, 0.36, M.kurta3);
+  person(cg, 230, -298.87, 0.2, M.kurta, false, { variant: 'sitting', heading: Math.PI, seed: 2 });
   tag(cg, C, card);
   label(cg, 'Corner garden (was house 1)', 233.75, -308, 10, '', 2);
   return cg;
@@ -473,15 +496,18 @@ export function cornerGarden(parent, dx = 0, card = CORNER_CARD) {
 // v43: one house of the row on the second street (plot x0 … x0 + 27.5), i picks its facade + car
 export function houseUnit(hg, x0, i) {
   const PW = 27.5, YF = -329, YH = -314, YR = -280, YB = -277.1, x1 = x0 + PW;
-  const faces = [M.plaster, M.brickFace, M.house, M.plaster, M.brickFace, M.house, M.plaster, M.brickFace], fm = faces[i % faces.length];
-  const colors = [0xd8d4cc, 0x2b2f36, 0x9a2a2a, 0xffffff, 0x6d7a86, 0xd8d4cc, 0x1f3a5f, 0xe2e2e2];
+  const faces = [M.plaster, M.brickFace, M.plasterBeige, M.plaster, M.brickFace, M.plasterBeige, M.plaster, M.brickFace], fm = faces[i % faces.length];
+  const colors = [0xd8d4cc, 0x9aa3a8, 0x9a2a2a, 0xffffff, 0x6d7a86, 0xd8d4cc, 0x1f3a5f, 0xe2e2e2];
     slab(hg, [[x0 + .5, YF], [x0 + 12, YF], [x0 + 12, YH], [x0 + .5, YH]], 0.3, M.concrete);            // driveway under the car porch
     slab(hg, [[x0 + 12, YF], [x1 - .5, YF], [x1 - .5, YH], [x0 + 12, YH]], 0.3, M.grass);                // front lawn
     slab(hg, [[x0 + .5, YR], [x1 - .5, YR], [x1 - .5, YB], [x0 + .5, YB]], 0.3, M.concrete);             // back courtyard
     // front boundary wall with a car gate
     box(hg, x0 + 12, YF, x1 - .4, YF + .75, 4.5, M.plaster); box(hg, x0 + 12, YF - .1, x1 - .4, YF + .85, 0.4, M.slab, 4.5);
     box(hg, x0 + .4, YF, x0 + 1.4, YF + 1, 6.5, M.plaster); box(hg, x0 + 11, YF, x0 + 12, YF + 1, 6.5, M.plaster);
-    box(hg, x0 + 1.4, YF + .2, x0 + 11, YF + .55, 6, M.steelDark);
+    // two sheet-steel leaves: frames, raised bars, a rail along the middle, handles
+    const gm = [M.steelBlue, M.steel, M.machineGreen][i % 3], gb = (a, b, z, h, d, m = gm) => box(hg, x0 + a, YF + .37 - d, x0 + b, YF + .37 + d, h, m, z);
+    [1.4, 6.25].forEach(a => { const b = a + 4.75; gb(a, b, .5, 5.8, .07); [[a, a + .3], [b - .3, b]].forEach(([p, q]) => gb(p, q, .4, 6, .22)); [.4, 3.5, 6.1].forEach(z => gb(a, b, z, .3, .22)); for (let u = a + .85; u < b - .5; u += .62) gb(u - .08, u + .08, .6, 5.6, .16); });
+    gb(5.7, 5.85, 2.9, 1.3, .36, M.steelDark); gb(6.5, 6.65, 2.9, 1.3, .36, M.steelDark);
     // ground floor + first floor (set back 3 ft over a front balcony), slab band, car porch
     box(hg, x0 + .75, YH, x1 - .75, YR, 11, fm);
     box(hg, x0 + .45, YH - .3, x1 - .45, YR + .3, 0.7, M.slab, 10.8);
@@ -497,8 +523,9 @@ export function houseUnit(hg, x0, i) {
     box(hg, x1 - 9.5, -292, x1 - 1.5, -282, 8, M.plaster, 21.9); box(hg, x1 - 9.8, -292.3, x1 - 1.2, -281.7, 0.4, M.slab, 29.9);
     waterTank(hg, x1 - 5.5, -287, 30.3);
     solarArray(hg, x0 + 8.5, -301, 23.6, 13, 7.5, 0.2, 0);
-    box(hg, x0 + 3, -285, x0 + 6.2, -283.6, 2.2, M.whitePaint, 21.9);
-    if (i % 3 !== 2) car(hg, x0 + 6.2, -321.2, 0, colors[i]);
+    acUnit(hg, x0 + 4.6, -284.3, 21.9);
+    if (i % 3 !== 2) car(hg, x0 + 6.2, -321.2, 0, colors[i], { variant: 'hatchback' });                 // a sedan is too long for the porch
+    place(hg, 'shrub', x1 - 3.4, YF + 3.4, 0.3, { variant: i % 2 ? 'bougainvillea' : 'roses', heading: i, scale: 0.8 }); place(hg, 'shrub', x0 + 18.2, YH - 1.6, 0.3, { variant: 'potted plant', heading: i * 2, scale: 0.7 });
 }
 
 // ---------- v36: guard post on the 8th house plot, by the houses + farms gate (room + washroom), boom barrier on the link ----------
@@ -512,9 +539,9 @@ export function guardPost(on, W = 412.5) {
   slab(gq, [[414, YF + .75], [418, YF + .75], [418, Y2], [414, Y2]], 0.34, M.concrete);
   [[W + .4, 414], [418, X1]].forEach(([a, b]) => { box(gq, a, YF, b, YF + .75, 6, M.plaster); box(gq, a, YF - .1, b, YF + .85, 0.4, M.slab, 6); });   // front wall, gap for the small gate
   box(gq, 414, YF + .2, 418, YF + .55, 5.4, M.steelDark, 0.4);                                             // small steel gate (shut)
-  box(gq, 418.4, -326, 419.1, -320.5, 1.9, M.darkMetal, 0.3); box(gq, 418.3, -324.1, 419.2, -322.3, 0.7, M.trimRed, 2.2);   // motorbike
+  place(gq, 'motorbike', 419.4, -321.6, 0.3, { seed: 2 });
   trees(gq, [[421, -297, 0.45, 0]], 36);
-  box(gq, 424.5, -302, 428.5, -298, 1.4, M.wood, 0.3); box(gq, 424.8, -301.7, 428.2, -298.3, 0.2, M.straw, 1.7);   // charpai
+  place(gq, 'charpai', 427.5, -299.5, 0.3, { heading: 0.15 });
   cyl(gq, 436.5, -313, 0.12, 2.6, M.steel, 0.3, 6); box(gq, 435.8, -313.6, 437.2, -312.4, 0.1, M.concrete, 0.3); // tap
   // room + washroom: brick + plaster on a raised plinth, flat RCC roof
   box(gq, X1 - .3, Y1 - .3, X2, Y2 + .3, Z0, M.stone || M.slab);
@@ -553,7 +580,7 @@ export function guardPost(on, W = 412.5) {
   box(gq, 433.6, -357.9, 434.4, -357.1, 3.3, M.steelDark, 0.25);
   box(gq, 431.4, -357.6, 432, -334.3, 0.04, M.whitePaint, 0.26, false);
   for (let i = 0; i < 6; i++) box(gq, 423.5, -357.6 + i * 3.9, 425.5, -355.65 + i * 3.9, 0.18, i % 2 ? M.yellow : M.steelDark, 0.25);
-  person(gq, 431, -332, 0.5, M.kurta3 || M.kurta);
+  person(gq, 431, -331.6, 0.5, M.kurta, false, { model: 'guard', variant: 'saluting', heading: Math.PI });
   tag(gq, { ...G, x1: W }, GUARD_CARD);
   label(gq, 'Guard post · room + washroom', 430, -327, 15, '', 2);
   return gq;
@@ -571,10 +598,9 @@ export function roundabout(parent, card = ROUND_CARD, T = BACK.round) {
   slab(rb, ring(T.island), 0.9, M.grass);
   [[T.R, 0.55, 0.6], [T.island, 0.5, 1.0]].forEach(([r, w, h]) => { const p = ring(r, 48); p.forEach((a, i) => segBox(rb, a, p[(i + 1) % p.length], w, h, M.stone, 0)); });
   // chowk centrepiece: round fountain basin, flower ring
-  cyl(rb, T.x, T.y, 4.6, 1.8, M.stone, 0.9, 24); const wd = new THREE.Mesh(new THREE.CircleGeometry(4.1, 24), M.water); wd.rotation.x = -Math.PI / 2; wd.position.copy(P(T.x, T.y, 2.65)); rb.add(wd);
+  basin(rb, T.x, T.y, 4.6, 2, M.stone, M.water, 0.9, 24);
   cyl(rb, T.x, T.y, 0.9, 2.4, M.stone, 2.7, 12); cyl(rb, T.x, T.y, 0.35, 2.2, BM().jet, 5.1, 8);
-  const fl = [], rf = rng(404); for (let k = 0; k < 36; k++) { const a = k / 36 * Math.PI * 2, r = 7.3 + rf() * 0.6; fl.push([T.x + r * Math.cos(a), T.y + r * Math.sin(a), 1.25, 0.9, 0.7, 0.9, ['#d8352a', '#f2c230', '#e86fa0', '#f7f3ea'][k % 4]]); }
-  plants(rb, fl, 'ball');
+  roses(rb, Array.from({ length: 16 }, (_, k) => { const a = k / 16 * Math.PI * 2; return [T.x + 7.4 * Math.cos(a), T.y + 7.4 * Math.sin(a)]; }), 0.9, 0.55);
   const ag = new THREE.ShapeGeometry(new THREE.Shape([[-1.2, -4], [1.2, -4], [1.2, 0], [3, 0], [0, 4.5], [-3, 0], [-1.2, 0]].map(([a, b]) => new THREE.Vector2(a, b)))); ag.rotateX(-Math.PI / 2);
   [45, 135, 225, 315].forEach(d => {                                                              // clockwise (traffic keeps left)
     const a = d * Math.PI / 180, x = T.x + 23 * Math.cos(a), y = T.y + 23 * Math.sin(a), dx = Math.sin(a), dy = -Math.cos(a);
@@ -607,16 +633,16 @@ export function smartFarmWest(on, card = FARM_W_CARD) {                         
   solarArray(sw, 143, -297, 15.6, 48, 22, 0.15, 0);
   for (let k = 0; k < 3; k++) box(sw, 160 + k * 3, -313.5, 162 + k * 3, -312, 3, M.whitePaint, 4);
   box(sw, 116, -340, 134, -318, 10, M.brick); box(sw, 115.6, -340.4, 134.4, -317.6, 0.5, M.slab, 10);
-  box(sw, 118, -318.25, 132, -318, 5, M.glass, 3); box(sw, 122, -318.4, 128, -318.25, 2.4, BM().screen, 4.5);
+  box(sw, 118, -318, 132, -317.8, 5, M.glass, 3); box(sw, 122, -317.8, 128, -317.7, 2.4, BM().screen, 4.5);
   box(sw, 136, -326, 143, -319, 5, M.steelBlue); [[137.5, -330], [140.2, -330], [142.9, -330]].forEach(([x, y], k) => cyl(sw, x, y, 1.1, 4, [M.whitePaint, M.tarpGreen, M.steelBlue][k], 0, 12));
-  cyl(sw, 158, -334, 11, 6, M.concrete, 0, 36); const wd = new THREE.Mesh(new THREE.CircleGeometry(10.3, 36), M.water); wd.rotation.x = -Math.PI / 2; wd.position.copy(P(158, -334, 5.8)); sw.add(wd);
+  basin(sw, 158, -334, 11, 6, M.concrete, M.water, 0, 36);
   cyl(sw, 172, -318, 0.25, 18, M.steel, 0, 8); box(sw, 169, -318.2, 175, -317.8, 0.2, M.steel, 16); cyl(sw, 169, -318, 0.6, 0.6, M.whitePaint, 16.2, 8);
   // compost beds, then the cow + buffalo shed and the farmer's house along the south wall (same buildings as in Super Extended, moved)
   for (let k = 0; k < 4; k++) { box(sw, 3 + k * 7.5, -391, 9 + k * 7.5, -364, 2.5, M.wood, 0.2); box(sw, 3.4 + k * 7.5, -390.6, 8.6 + k * 7.5, -364.4, 0.4, M.bedSoil, 2.4); }
   const cw = new THREE.Group(); cw.position.set(-332, 0, -155); sw.add(cw); cowShed(cw);          // 368–437 × −548..−506 → 36–105 × −393..−351
   const fh = new THREE.Group(); fh.position.set(-274, 0, -109); sw.add(fh); farmerHome(fh);       // 390–437 × −502..−466 → 116–163 × −393..−357
-  person(sw, 60, -270, 0.28, M.kurta3); person(sw, 150, -277, 0.28, M.kurta2);
-  car(sw, 143, -270, Math.PI / 2, 0xffffff);
+  person(sw, 60, -270, 0.28, M.kurta, false, { variant: 'walking', heading: -Math.PI / 2, walk: { a: [20, -270], b: [104, -270], speed: 4 } });
+  car(sw, 143, -270.5, Math.PI / 2, 0xffffff, { variant: 'pickup', z: 0.28 }); person(sw, 153.6, -273.4, 0.28, M.kurta, true, { variant: 'carrying', heading: face(153.6, -273.4, 151, -270.5) });   // loading the pickup
   tag(sw, BACK.farmW, card);
   label(sw, 'Smart farm (rice side)', 60, -315, 28, 'major', 1);
   label(sw, 'High tunnels · 5', 88, -242, 16, '', 2);
@@ -632,7 +658,8 @@ export function greenBelt(on, B = BACK.belt, card = GREEN_BELT_CARD) {          
   const tl = []; for (let x = B.x1 + 11; x < 432; x += 22) tl.push([x, -386, 0.5, (x / 22 | 0) % 3 === 0 ? 1 : 0]);
   trees(gb, tl, 52);
   [[284, -370.4], [350, -370.4], [416, -370.4]].forEach(([x, y]) => { box(gb, x - 3, y - .6, x + 3, y + .6, 0.3, M.wood, 1.4); box(gb, x - 3, y + .4, x + 3, y + .6, 1.4, M.wood, 1.7); [x - 2.6, x + 2.6].forEach(bx => box(gb, bx - .2, y - .5, bx + .2, y + .5, 1.4, M.steelDark)); });
-  person(gb, 320, -374, 0.3, M.kurta2); person(gb, 395, -374, 0.3);
+  person(gb, 320, -374.8, 0.26, M.kurta, false, { variant: 'walking', heading: -Math.PI / 2, walk: { a: [264, -374.8], b: [430, -374.8], speed: 4 } }); person(gb, 395, -373.2, 0.26, M.kurta, false, { model: 'woman', variant: 'walking', heading: Math.PI / 2 });
+  person(gb, 349, -371.27, 0.1, M.kurta, false, { variant: 'sitting', heading: Math.PI, seed: 1 });
   tag(gb, B, card);
   label(gb, 'Green belt', 340, -382, 6, '', 2);
 }
@@ -662,21 +689,25 @@ function solarFarm(on) {
   box(sf, 150, -306, 160, -298, 7, M.steelDark); for (let x = 151; x < 160; x += 1.5) box(sf, x - .2, -306.6, x + .2, -297.4, 6, M.steel);   // transformer
   cyl(sf, 140, -299, 3, 6, M.tarpGreen, 0, 14);                                                     // washing-water tank
   // v29: free-range hens under the panels — mobile A-frame coops between the rows, feeders + drinkers, poultry house with an egg room
-  const hens = [], rh = rng(91);
-  for (let i = 0; i < 420; i++) { const x = 8 + rh() * 180, y = -600 + rh() * 290; if (Math.hypot(x - T.x, y - T.y) < FR + 1 || x > XE - 1) continue; hens.push([x, y, 0.7, 0.55, 0.6, 0.8, rh() < 0.6 ? '#f2efe6' : (rh() < .5 ? '#a0522d' : '#c8742f')]); }
-  plants(sf, hens, 'ball');
+  const rh = rng(91);
   [[40, 1], [100, 3], [160, 5], [70, 7], [130, 9]].forEach(([x, i]) => {
     const y = -585 + i * 26.5 + 13.25;
     box(sf, x - 5, y - 3.6, x + 5, y + 3.6, 0.5, M.wood, 0); box(sf, x - 4.6, y - 3.2, x + 4.6, y + 3.2, 3, M.wood, 0.5);
-    const r1 = box(sf, x - 5.3, y - 3.9, x + 5.3, y + 0.2, 0.3, M.roof, 4.2); r1.rotation.x = 0.5; const r2 = box(sf, x - 5.3, y - 0.2, x + 5.3, y + 3.9, 0.3, M.roof, 4.2); r2.rotation.x = -0.5;
-    strut(sf, [x + 5, y, 1.8], [x + 8, y, 0.2], 1.2, M.wood);
-    cyl(sf, x - 12, y, 0.8, 1.6, M.steelBlue, 0, 10); cyl(sf, x + 13, y + 1, 0.6, 1.2, M.trimRed, 0, 10);
+    const rs = 3.9, rh2 = 2.1, ra = Math.atan2(rh2, rs), rl = Math.hypot(rs, rh2) + .15;                // two sheets that meet at the ridge, boarded gables under them
+    [-1, 1].forEach(k => { const s = box(sf, x - 5.3, y - rl / 2, x + 5.3, y + rl / 2, 0.12, M.roof, 0); s.position.set(x, 3.5 + rh2 / 2, -(y + k * rs / 2)); s.rotation.x = -k * ra; }); box(sf, x - 5.4, y - .25, x + 5.4, y + .25, 0.14, M.steelDark, 3.5 + rh2);
+    [-4.6, 4.4].forEach(d => { const G = new THREE.Shape([new THREE.Vector2(-3.2, 0), new THREE.Vector2(3.2, 0), new THREE.Vector2(0, 1.72)]), t = new THREE.Mesh(new THREE.ExtrudeGeometry(G, { depth: 0.2, bevelEnabled: false }), M.wood); t.position.set(x + d, 3.5, -y); t.rotation.y = Math.PI / 2; t.castShadow = true; sf.add(t); });
+    box(sf, x + 4.55, y - .7, x + 4.68, y + .7, 1.7, M.darkMetal, 1.5); box(sf, x + 4.6, y + .75, x + 4.75, y + 2.1, 1.7, M.wood, 1.5);                    // the hatch, its door slid open
+    strut(sf, [x + 4.7, y, 1.5], [x + 8, y, 0.15], 0.14, M.wood).scale.z = 9; for (let k = 1; k < 6; k++) box(sf, x + 4.7 + k * .55, y - .6, x + 4.8 + k * .55, y + .6, 0.1, M.steelDark, 1.52 - k * .225);   // ramp with cleats
+    cyl(sf, x - 12, y, 0.8, 1.6, M.steelBlue, 0, 10); cyl(sf, x + 13, y + 1, 0.75, 0.18, M.trimRed, 0.05, 14); cyl(sf, x + 13, y + 1, 0.42, 0.95, M.whitePaint, 0.2, 12, 0.36); cyl(sf, x + 13, y + 1, 0.2, 0.2, M.trimRed, 1.15, 8);   // feeder; drinker: a jar on its tray
+    for (let k = 0; k < 14; k++) { const a = rh() * Math.PI * 2, d = k < 7 ? 1.6 + rh() * 2.6 : 7 + rh() * 8, cx = k < 7 ? x - 12 : x; place(sf, 'hen', cx + d * Math.cos(a), y + d * Math.sin(a), 0.1, { variant: k === 13 ? 'rooster' : k % 3 ? 'pecking' : 'hen', heading: rh() * 6.3 }); }   // half of them round the feeder
   });
   box(sf, 10, -309, 56, -297, 9, M.cladWhite); box(sf, 9.5, -309.5, 56.5, -296.5, 0.5, M.roof, 9); box(sf, 28, -309.2, 34, -308.9, 7, M.steelDark, 0.2);
-  person(sf, 100, -300, 0.1); person(sf, 72, -470, 0.1, M.kurta3);
+  person(sf, 86.4, -488, 0.1, M.kurta, false, { model: 'woman', variant: 'carrying', heading: face(86.4, -488, 88, -492) }); person(sf, 31, -312.4, 0.1, M.kurta, false, { model: 'woman', variant: 'walking', heading: 0, seed: 2 });   // one brings feed, one goes for the eggs
+  person(sf, 143.8, -302, 0.1, M.kurta2, false, { heading: face(143.8, -302, 140, -299) });
   label(sf, 'Free-range hens under the panels', 97.5, -520, 10, '', 2);
   label(sf, 'Poultry house · egg room', 33, -303, 12, '', 2);
   footpath(sf, { x1: 190, y1: BACK.roadEndS, x2: 195, y2: T.y - T.R - 2 }, ['E'], FOOTPATH_CARD); footpath(sf, { x1: 190, y1: T.y + T.R + 2, x2: 195, y2: -290 }, ['E'], FOOTPATH_CARD);   // v45: broken by the roundabout                     // v37 (Saad): along the main road to the turning circle
+  weld(sf, BM().fence);
   tag(sf, S, SOLAR_CARD);
   label(sf, 'Solar farm · ≈630 kWp + hens', 97.5, -450, 15, 'major', 1);
 }
@@ -718,21 +749,22 @@ function smartFarms(on) {
   // v35: packhouse + control room moved east so the turning circle fits at the end of the main road; loading apron off the circle
   slab(sm, [[246, -568], [305, -568], [305, -556], [246, -556]], 0.28, M.concrete);
   box(sm, 250, -600, 304, -568, 14, M.cladWhite); box(sm, 249.5, -600.5, 304.5, -567.5, 0.6, M.slab, 14);
-  shutter(sm, 264, -568, 'N', 10, 10, true); box(sm, 284, -568.25, 290, -568, 8, M.steelDark, 0.3);
+  shutter(sm, 264, -568, 'N', 10, 10, true); box(sm, 284, -568, 290, -567.75, 8, M.steelDark, 0.3);
   const ps = new THREE.Mesh(new THREE.PlaneGeometry(26, 2.6), BM().packSign); ps.position.copy(P(277, -567.7, 12)); sm.add(ps);
   solarArray(sm, 277, -584, 15.6, 48, 22, 0.15, 0);
   for (let k = 0; k < 3; k++) box(sm, 294 + k * 3, -601.5, 296 + k * 3, -600, 3, M.whitePaint, 4);     // cold-room condensers
   // control room (climate + fertigation computer) with the RO + fertigation skid on its north side; reservoir, weather station, compost
   box(sm, 307, -598, 325, -576, 10, M.brick); box(sm, 306.6, -598.4, 325.4, -575.6, 0.5, M.slab, 10);
-  box(sm, 309, -576.25, 323, -576, 5, M.glass, 3); box(sm, 313, -576.4, 319, -576.25, 2.4, BM().screen, 4.5);
+  box(sm, 309, -576, 323, -575.8, 5, M.glass, 3); box(sm, 313, -575.8, 319, -575.7, 2.4, BM().screen, 4.5);
   cyl(sm, 322, -587, 0.2, 9, M.steel, 10.5, 6);
   box(sm, 308, -573.5, 316, -567, 5, M.steelBlue); [[318.5, -570], [321.2, -570], [323.9, -570]].forEach(([x, y], k) => cyl(sm, x, y, 1.1, 4, [M.whitePaint, M.tarpGreen, M.steelBlue][k], 0, 12));
-  cyl(sm, 352, -584, 14, 6, M.concrete, 0, 40); const wd = new THREE.Mesh(new THREE.CircleGeometry(13.3, 40), M.water); wd.rotation.x = -Math.PI / 2; wd.position.copy(P(352, -584, 5.8)); sm.add(wd);
+  basin(sm, 352, -584, 14, 6, M.concrete, M.water, 0, 40);
   cyl(sm, 378, -580, 0.25, 18, M.steel, 0, 8); box(sm, 375, -580.2, 381, -579.8, 0.2, M.steel, 16); box(sm, 380.4, -581, 381.6, -579, 1.2, M.whitePaint, 14);
   cyl(sm, 375, -580, 0.6, 0.6, M.whitePaint, 16.2, 8); box(sm, 377.2, -579.2, 378.8, -578.2, 1.8, M.solar, 10);
   for (let k = 0; k < 4; k++) { box(sm, 394 + k * 11, -600, 403 + k * 11, -576, 2.5, M.wood, 0.2); box(sm, 394.4 + k * 11, -599.6, 402.6 + k * 11, -576.4, 0.4, M.bedSoil, 2.4); }
-  person(sm, 331, -500, 0.25, M.kurta3); person(sm, 296, -563, 0.25, M.kurta2); person(sm, 252, -562, 0.25);
-  car(sm, 280, -562, Math.PI / 2, 0xffffff);
+  person(sm, 331, -500, 0.25, M.kurta, false, { variant: 'walking', heading: 0, walk: { a: [331, -540], b: [331, -468], speed: 4 } });
+  car(sm, 280, -562, Math.PI / 2, 0xffffff, { variant: 'pickup' }); person(sm, 291.4, -562.6, 0.28, M.kurta, true, { variant: 'carrying', heading: Math.PI / 2 }); chat(sm, 262, -560, 259.4, -561, 0.28);   // loading the pickup
+  decal(sm, 236, -562, 8, 30, 'tracks', Math.PI / 2, 0.28); decal(sm, 300, -560, 10, 8, 'dust', 0, 0.28);
   tag(sm, F, FARMS_CARD);
   label(sm, 'Smart farms', 330, -412, 28, 'major', 1);
   label(sm, 'Smart greenhouse A · tomatoes', 290, -440, 22, '', 2);
@@ -756,21 +788,13 @@ export function farmerHome(sm) {
   waterTank(h, 430, -473, 11.6);
   box(h, 392, -500, 399, -493, 8, M.brick); box(h, 391.7, -500.3, 399.3, -492.7, 0.4, M.slab, 8); cyl(h, 393.5, -498.5, 0.7, 5, M.brick, 8.4, 8);   // kitchen + chulha chimney
   cyl(h, 404, -497, 1.5, 3, M.brick, 0.3, 14); cyl(h, 404, -497, 1.1, 0.1, M.steelDark, 3.3, 14);                                              // tandoor
-  box(h, 414, -499, 418, -493, 1.4, M.wood, 0.3); box(h, 414.3, -498.7, 417.7, -493.3, 0.2, M.straw, 1.7);                                 // charpai
+  place(h, 'charpai', 416, -496, 0.3, { variant: 'with bedding', heading: Math.PI / 2 }); place(h, 'motorbike', 394.6, -473.5, 0.3, { variant: 'with milk cans' });
+  [[400, -487.6], [424, -487.6]].forEach(([x, y], i) => place(h, 'shrub', x, y, 0.3, { variant: 'potted plant', heading: i * 2, scale: 0.7 })); [[409, -500], [411, -498.6], [427, -499], [402, -491]].forEach(([x, y], i) => place(h, 'hen', x, y, 0.3, { variant: i % 2 ? 'hen' : 'pecking', heading: i * 1.7 }));
   cyl(h, 433, -496, 0.25, 4, M.steelGreen, 0.3, 8); box(h, 432.4, -496.6, 435.6, -495.4, 0.3, M.steelGreen, 3.8);                         // hand pump
   trees(h, [[422, -494, 0.42, 0]], 61);
-  person(h, 408, -492, 0.3, M.kurta3); person(h, 416, -490, 0.3, M.kurta2);
+  person(h, 406.2, -494.4, 0.3, M.kurta, false, { model: 'woman', variant: 'standing', heading: face(406.2, -494.4, 404, -497) }); person(h, 415.2, -496, 0.3, M.kurta, false, { variant: 'sitting', heading: Math.PI / 2, seed: 2 });   // she bakes, he keeps her company
   tag(h, R, FARMER_CARD);
   label(h, 'Farmer residence', 414, -484, 15, '', 1);
-}
-const _cowM = {};
-function cow(parent, x, y, heading, color, sc = 1) {
-  const m = _cowM[color] || (_cowM[color] = new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
-  const g = new THREE.Group();
-  const add = (w, hh, d, px, py, pz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); o.position.set(px, py, pz); o.castShadow = true; o.receiveShadow = true; g.add(o); };
-  add(2.6, 2.6, 6, 0, 3.5, 0); add(1.3, 1.5, 1.9, 0, 4.4, -3.7);
-  [[-0.9, -2.2], [0.9, -2.2], [-0.9, 2.2], [0.9, 2.2]].forEach(([lx, lz]) => add(0.5, 2.3, 0.5, lx, 1.15, lz));
-  g.position.copy(P(x, y, 0.3)); g.rotation.y = heading; g.scale.setScalar(sc); parent.add(g);
 }
 // v29: cow + buffalo shed (moved here with the farmer): open-fronted, back wall on the north, fenced dry lot, goat pen
 export function cowShed(sm) {
@@ -786,11 +810,12 @@ export function cowShed(sm) {
   // fenced dry lot with a gate onto the path
   [[[369, -546], [437, -546]], [[369, -546], [369, -526]], [[437, -546], [437, -526]]].forEach(([a, b]) => { segBox(c, a, b, 0.25, 0.3, M.wood, 2.2); segBox(c, a, b, 0.25, 0.3, M.wood, 3.6); });
   for (let x = 369; x <= 437; x += 8) { if (x > 395 && x < 410) continue; box(c, x - .2, -546.2, x + .2, -545.8, 4.2, M.wood); }
-  box(c, 380, -541, 392, -538.6, 1.6, M.concrete, 0.3); box(c, 380.3, -540.7, 391.7, -538.9, 0.1, M.water, 1.8);    // water trough
+  trough(c, 380, -541, 392, -538.6, 1.8, M.concrete, M.water, 0.3);    // water trough
   box(c, 426, -544, 435, -533, 4, M.straw, 0.3); box(c, 371, -545, 378, -539, 2, M.bedSoil, 0.3);              // toori heap, dung heap
-  [[378, -517, 0, 0x2b2b2b], [389, -518, 0, 0xf1efe8], [400, -517, 0, 0x8a5a33], [411, -518, 0, 0x2b2b2b], [395, -536, Math.PI / 2, 0xd9c7a8], [408, -538, 2.4, 0x1e1e1e]].forEach(([x, y, hd, col]) => cow(c, x, y, hd, col));
-  [[426, -516, 0.4, 0xf4f1ea], [430, -522, 1.8, 0x5a3b28], [433, -515, 3, 0xf4f1ea], [428, -536, 1, 0x2b2b2b]].forEach(([x, y, hd, col]) => cow(c, x, y, hd, col, 0.48));
-  person(c, 400, -530, 0.3, M.kurta3);
+  // four at the manger, one drinking, one lying in the lot; the goats have the pen and its platform
+  [['buffalo', 'standing', 378, -517, 0.4, 0], ['cow', 'standing', 389, -516.6, 0.4, 0.06], ['cow', 'standing', 400, -516.8, 0.4, -0.05, 2], ['buffalo', 'standing', 411, -517.2, 0.4, 0.08], ['cow', 'standing', 387, -534.9, 0.3, Math.PI], ['buffalo', 'lying', 407, -537, 0.3, 2.2],
+    ['goat', 'standing', 427, -516, 2.4, 0.4], ['goat', 'standing', 432, -513.6, 2.4, 2.6], ['goat', 'kid', 429, -523.4, 0.4, 1.8], ['goat', 'kid', 432, -522.6, 0.4, 0.6]].forEach(([m, variant, x, y, z, heading, seed]) => place(c, m, x, y, z, { variant, heading, seed }));
+  person(c, 374.5, -535.6, 0.3, M.kurta, true, { variant: 'shovelling', heading: Math.PI });
   tag(c, R, COWSHED_CARD);
   label(c, 'Cow + buffalo shed', 403, -527, 14, '', 1);
 }
@@ -821,33 +846,28 @@ export function greenhouse(parent, r, spans, crop) {
   }
   box(g, r.x1 + .6, r.y2 + 0.1, r.x2 - .6, r.y2 + 0.9, 5, BM().pad, 1.4);                             // cooling pad wall
   box(g, r.x1 + .6, r.y2 + 0.2, r.x2 - .6, r.y2 + 1.1, 0.6, M.steelBlue, 6.5);                       // water header
-  // crops (instanced)
-  const rnd = rng(crop === 'tomato' ? 5 : 6), hedges = [], fruit = [], benches = [];
-  const Y1 = r.y1 + 6, Y2 = r.y2 - 7, LL = Y2 - Y1, CY = (Y1 + Y2) / 2;
-  const rowX = []; for (let x = r.x1 + 3; x < r.x2 - 2; x += 4.2) rowX.push(x);
-  rowX.forEach((x, k) => {
-    if (crop === 'mixed' && x > (r.x1 + r.x2) / 2) return;
-    box(g, x - .45, Y1, x + .45, Y2, 0.6, BM().coco, 0.2, false);
-    hedges.push([x, CY, 0.8, 1.1, 8.2, LL, crop === 'tomato' ? '#3f7a2a' : '#4f8a32']);
-    for (let y = Y1 + 1.5; y < Y2; y += 2.6) [-0.6, 0.6].forEach(dx => { if (rnd() < 0.75) fruit.push([x + dx, y + rnd(), 2.2 + rnd() * 3.5, crop === 'tomato' ? 0.32 : 0.22, crop === 'tomato' ? 0.32 : 0.7, crop === 'tomato' ? 0.32 : 0.22, crop === 'tomato' ? (rnd() < .7 ? '#d8352a' : '#e5762a') : '#9cc77a']); });
-  });
+  // crops: catalogue patches, 4 rows each, stretched to the rows (4.2 ft apart) and to the height of plants on strings
+  const Y1 = r.y1 + 6, Y2 = r.y2 - 7, CY = (Y1 + Y2) / 2, half = crop === 'mixed', xE = half ? (r.x1 + r.x2) / 2 : r.x2 - 1, benches = [], rnd = rng(6);
+  const nx = Math.round((xE - r.x1 - 1) / 16.8), ny = Math.round((Y2 - Y1) / 15), dx = (xE - r.x1 - 1) / nx, dy = (Y2 - Y1) / ny;
+  for (let i = 0; i < nx; i++) for (let k = 0; k < ny; k++) place(g, 'vegetables', r.x1 + 1 + (i + 0.5) * dx, Y1 + (k + 0.5) * dy, 0.15, { variant: half ? 'okra' : 'tomato', heading: (i + k) % 2 ? Math.PI : 0, scale: [dx / 10, 1.6, dy / 10] });
   if (crop === 'mixed') {                                                                           // NFT hydroponic lettuce benches in the east half
     const xm = (r.x1 + r.x2) / 2 + 2;
     for (let bx = xm; bx + 7 < r.x2 - 1; bx += 9.5) {
       box(g, bx, Y1, bx + 7, Y2, 0.3, M.steel, 2.6);
-      for (let c = 0; c < 6; c++) { const x = bx + 0.6 + c * 1.15; box(g, x - .25, Y1, x + .25, Y2, 0.35, M.whitePaint, 2.9, false); for (let y = Y1 + .5; y < Y2; y += 0.9) benches.push([x, y, 3.3, 0.42, 0.3, 0.42, rnd() < .5 ? '#8cc152' : '#6fae45']); }
+      for (let c = 0; c < 6; c++) { const x = bx + 0.6 + c * 1.15; box(g, x - .25, Y1, x + .25, Y2, 0.35, M.whitePaint, 2.9, false); for (let y = Y1 + .5; y < Y2; y += 1.25) benches.push([x, y, 3.3, 0.42, 0.3, 0.42, rnd() < .5 ? '#8cc152' : '#6fae45']); }
       [Y1 + 2, CY, Y2 - 2].forEach(y => box(g, bx + 0.5, y - .2, bx + 6.5, y + .2, 2.6, M.steelDark, 0));
     }
   }
-  plants(g, hedges, 'box'); plants(g, fruit, 'ball'); plants(g, benches, 'ball');
+  plants(g, benches, 'ball');
   // sensors (temperature / humidity / CO2 boxes on posts) + a worker
   [[r.x1 + w * 0.5, cy + 15], [r.x1 + w * 2.5, cy - 15], [r.x2 - w * 0.5, cy + 5]].forEach(([x, y]) => { box(g, x - .1, y - .1, x + .1, y + .1, 6, M.steel); box(g, x - .5, y - .3, x + .5, y + .3, 0.8, M.whitePaint, 6); });
-  person(g, r.x1 + w * 1.5, cy, 0.2, M.kurta3);
+  person(g, r.x1 + 1 + dx, cy, 0.3, M.kurta, false, { model: 'woman', variant: 'standing', heading: Math.PI / 2, near: true });
+  weld(g, film);
   return g;
 }
 
 // walk-in high tunnel (24 ft wide, 12 ft high), ridge north–south, mulched beds inside
-export function highTunnel(parent, cx, y1, y2, crop) {
+export function highTunnel(parent, cx, y1, y2, name) {
   const g = new THREE.Group(); parent.add(g);
   const L = y2 - y1, cy = (y1 + y2) / 2, film = BM().film;
   const tg = new THREE.CylinderGeometry(12, 12, L, 18, 1, true, -Math.PI / 2, Math.PI); tg.rotateX(-Math.PI / 2);
@@ -855,17 +875,11 @@ export function highTunnel(parent, cx, y1, y2, crop) {
   const hg = new THREE.CircleGeometry(12, 18, 0, Math.PI);
   [y1, y2].forEach(y => { const e = new THREE.Mesh(hg, film); e.position.copy(P(cx, y, 0.2)); e.renderOrder = 4; e.userData.keep = true; g.add(e); });
   for (let y = y1; y <= y2 + 0.1; y += 12) { const h = new THREE.Mesh(new THREE.TorusGeometry(12, 0.1, 4, 14, Math.PI), M.steel); h.position.copy(P(cx, y, 0.2)); g.add(h); }
-  box(g, cx - 2, y2 - 0.1, cx + 2, y2 + 0.1, 7, M.steelDark, 0.2);                                   // door (north end)
-  const rnd = rng(cx | 0), list = [], col = { capsicum: ['#3f7a2a', '#d8352a'], cucumber: ['#4f8a32', '#9cc77a'], strawberry: ['#5d9b3a', '#d8202a'], chilli: ['#4f8a32', '#c8261e'] }[crop];
-  [-7.5, -2.5, 2.5, 7.5].forEach(dx => {
-    box(g, cx + dx - 1.6, y1 + 3, cx + dx + 1.6, y2 - 3, 0.5, BM().mulch, 0.2, false);
-    for (let y = y1 + 4; y < y2 - 3; y += 1.6) {
-      const hgt = crop === 'cucumber' ? 2.6 : crop === 'strawberry' ? 0.5 : 1.3;
-      list.push([cx + dx + (rnd() - .5) * .6, y, 0.7 + hgt * 0.6, crop === 'strawberry' ? 0.55 : 0.8, hgt, crop === 'strawberry' ? 0.55 : 0.8, col[0]]);
-      if (rnd() < 0.5) list.push([cx + dx + (rnd() - .5), y + (rnd() - .5), 0.8 + hgt * rnd(), 0.18, 0.18, 0.18, col[1]]);
-    }
-  });
-  plants(g, list, 'ball');
+  box(g, cx - 2, y2 - 0.1, cx + 2, y2 + 0.1, 7, M.steelGreen, 0.2);                                   // door (north end)
+  const n = Math.round((L - 5) / 10), d = (L - 5) / n, fruit = fruits();
+  for (let i = 0; i < n; i++) [-5, 5].forEach(dx => crop(g, name, cx + dx, y1 + 2.5 + (i + 0.5) * d, 0.15, d, fruit, { turn: i % 2 }));
+  pick(g, fruit);
+  weld(g, film);
   return g;
 }
 

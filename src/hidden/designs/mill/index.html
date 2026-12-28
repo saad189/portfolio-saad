@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Mill project tracker</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#15181d; --mut:#59626e; --line:rgba(20,24,30,.13); --acc:#4f46e5; --ok:#1a7a45; --warn:#9a5b00; color-scheme:light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1014; --card:#171a20; --ink:#eceef2; --mut:#9aa1ad; --line:rgba(255,255,255,.13); --acc:#a5b0ff; --ok:#6cd79b; --warn:#f0b45a; } }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; } @media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:1040px; margin:0 auto; padding:28px 20px 80px; }
+  h1 { font:600 clamp(26px,4vw,34px)/1.15 ui-monospace,"JetBrains Mono",monospace; margin:10px 0 6px; }
+  h2 { font-size:23px; line-height:1.25; margin:60px 0 6px; scroll-margin-top:16px; } h3 { font-size:17px; margin:0; }
+  p { margin:0 0 12px; max-width:68ch; } .mut { color:var(--mut); } a { color:var(--acc); } small { font-size:13.5px; }
+  :focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+  .links { display:flex; flex-wrap:wrap; gap:10px; margin:20px 0 0; }
+  .btn { display:inline-flex; align-items:center; min-height:44px; padding:8px 16px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:inherit; text-decoration:none; font-weight:550; }
+  .btn:hover { border-color:var(--acc); } .btn.main { background:var(--acc); border-color:var(--acc); color:var(--card); }
+  dl { margin:26px 0 0; display:grid; grid-template-columns:150px 1fr; border-top:1px solid var(--line); } dt, dd { margin:0; padding:10px 0; border-bottom:1px solid var(--line); } dt { color:var(--mut); padding-right:12px; }
+  .stage { margin-top:26px; } .stage header { display:flex; flex-wrap:wrap; gap:2px 14px; align-items:baseline; margin-bottom:8px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; border-spacing:0; overflow:hidden; }
+  th, td { text-align:left; vertical-align:top; padding:11px 14px; border-top:1px solid var(--line); } thead th { border-top:0; font-size:13.5px; font-weight:550; color:var(--mut); } tbody th { font-weight:550; }
+  .n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; } td small, th small { display:block; color:var(--mut); font-weight:400; max-width:62ch; }
+  .steps td:nth-child(1) { width:40px; color:var(--mut); font-variant-numeric:tabular-nums; } .steps td:nth-child(3) { width:120px; } .steps td:nth-child(4), .steps td:nth-child(5) { width:150px; }
+  .s { white-space:nowrap; font-size:14.5px; } .s:before { content:"○"; margin-right:6px; } .s.done { color:var(--ok); } .s.done:before { content:"✓"; } .s.doing { color:var(--acc); } .s.doing:before { content:"◐"; } .s.decide { color:var(--warn); } .s.decide:before { content:"?"; font-weight:700; } .s.option { color:var(--mut); } .s.option:before { content:"+"; }
+  .go { margin:8px 0 0; font-size:14.5px; color:var(--mut); } .go b { color:var(--ink); font-weight:550; }
+  tfoot th, tfoot td { font-weight:650; } .rest { font-weight:400 !important; color:var(--mut); }
+  .plans { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); align-items:start; gap:16px; margin:12px 0 34px; }
+  .plans button { font:inherit; text-align:left; color:inherit; background:none; border:0; padding:0; cursor:zoom-in; border-radius:10px; } .plans img { display:block; width:100%; height:auto; aspect-ratio:1; object-fit:cover; object-position:top; border-radius:10px; border:1px solid var(--line); background:var(--card); margin-bottom:7px; } .plans button:hover img { border-color:var(--acc); } .plans b { display:block; font-weight:550; line-height:1.35; } .plans small { color:var(--mut); display:block; line-height:1.4; }
+  ul { padding-left:20px; margin:10px 0; } li { margin:6px 0; max-width:72ch; }
+  dialog { width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; padding:0; border:0; background:var(--bg); color:var(--ink); } dialog[open] { display:grid; grid-template-rows:auto 1fr; } dialog::backdrop { background:#000b; }
+  .top { display:flex; gap:8px; align-items:center; padding:10px 14px; border-bottom:1px solid var(--line); } .top p { margin:0 auto 0 0; line-height:1.35; } .top button { font:inherit; min-width:44px; min-height:44px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:inherit; cursor:pointer; padding:0 12px; flex:none; }
+  .pic { overflow:auto; display:grid; place-items:center; } .pic img { max-width:100%; max-height:calc(100dvh - 66px); cursor:zoom-in; } .pic.big { place-items:start; } .pic.big img { max-width:none; max-height:none; cursor:zoom-out; }
+  @media (max-width:720px) {
+    dl { grid-template-columns:1fr; } dt { border:0; padding:10px 0 0; } dd { padding-top:0; }
+    .steps thead { display:none; } .steps tr { display:grid; grid-template-columns:28px 1fr; border-top:1px solid var(--line); padding:11px 12px; } .steps tbody tr:first-child { border-top:0; } .steps td, .steps th { border:0; padding:1px 0; width:auto !important; text-align:left; } .steps td:nth-child(n+3) { grid-column:2; } .steps td[data-l]:before { content:attr(data-l) ": "; color:var(--mut); }
+    .steps td.none { display:none; } .lands thead { display:none; } .lands tr { display:block; padding:11px 12px; border-top:1px solid var(--line); } .lands th, .lands td { display:block; border:0; padding:1px 0; text-align:left; white-space:normal; } .lands td:before { content:attr(data-l) ": "; color:var(--mut); }
+    .sum th, .sum td { padding:10px; } .plans { grid-template-columns:1fr 1fr; gap:14px 12px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <a href="/hidden/">← Designs</a>
+  <h1>Mill project tracker</h1>
+  <p class="mut" id="updated"></p>
+  <dl id="now"></dl>
+  <div class="links">
+    <a class="btn main" href="/hidden/designs/mill-area/">Open the 3D compound</a>
+    <a class="btn" href="#plans">2D plans</a>
+    <a class="btn" href="#costs">Costs</a>
+    <a class="btn" href="/hidden/designs/mill-models/">3D model catalogue</a>
+  </div>
+
+  <h2>The mill today</h2>
+  <dl id="today" style="margin-top:12px"></dl>
+
+  <h2 id="steps">Steps, in order</h2>
+  <p class="mut">This order is a proposal, put together from the two roadmaps and the relocation estimate. One rule fixes most of it: the old rice mill keeps running until the new one has completed a full month.</p>
+  <div id="stages"></div>
+
+  <h2 id="costs">Costs</h2>
+  <p class="mut">Expected costs are planning figures at November 2026 prices and can move 40% either way until there are quotations. Options are left out of the totals.</p>
+  <table class="sum"><thead><tr><th>Stage</th><th class="n">Expected</th><th class="n">Paid so far</th></tr></thead><tbody id="sum"></tbody><tfoot id="total"></tfoot></table>
+  <p class="mut" style="margin-top:12px" id="paidnote"></p>
+
+  <h2 id="land">If more land is bought</h2>
+  <p class="mut">These replace parts of the steps above, so they are not added to the total. Land prices use the government’s residential rate; owners may ask for more, most of all on the highway.</p>
+  <table class="lands"><thead><tr><th>Size</th><th>To buy</th><th class="n">Land</th><th class="n">Building</th></tr></thead><tbody id="lands"></tbody></table>
+
+  <h2 id="plans">2D plans</h2>
+  <p class="mut">Select a plan to enlarge it.</p>
+  <div id="gallery"></div>
+
+  <h2 id="decisions">Decisions to make</h2>
+  <table><thead><tr><th>Decision</th><th>Needed</th></tr></thead><tbody id="dec"></tbody></table>
+
+  <h2 id="checks">Still to check on site</h2>
+  <ul id="chk"></ul>
+</main>
+
+<dialog id="big" aria-label="Plan"><div class="top"><p id="cap"></p><button id="prev" aria-label="Previous plan">←</button><button id="next" aria-label="Next plan">→</button><button id="close">Close</button></div><div class="pic"><img alt=""></div></dialog>
+
+<script type="module">
+import { UPDATED, NOW, TODAY, STAGES, LANDS, PLANS, DECISIONS, CHECKS } from './data.js';
+const $ = id => document.getElementById(id), one = v => +v.toFixed(1);
+// crore → "Rs 5–20 lakh" or "Rs 0.8–2.5 cr"
+const money = (a, b = a) => { const lakh = b < 1, k = lakh ? 100 : 1, f = v => one(v * k); return `Rs ${f(a) === f(b) ? f(a) : f(a) + '–' + f(b)} ${lakh ? 'lakh' : 'cr'}`; };
+const STATUS = { done: 'Done', doing: 'In progress', todo: 'Not started', decide: 'To decide', option: 'Option' };
+const paidOf = s => (s.paid || []).reduce((t, p) => t + p.cr, 0), rows = a => a.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+const sum = steps => steps.filter(s => s.cost && s.status !== 'option').reduce((t, s) => [t[0] + s.cost[0], t[1] + s.cost[1]], [0, 0]);
+
+const all = STAGES.flatMap(s => s.steps), T = sum(all), C = [T[0] * 0.1, T[1] * 0.15], paid = all.reduce((t, s) => t + paidOf(s), 0);
+$('updated').textContent = 'Last updated ' + UPDATED;
+$('now').innerHTML = rows([['Now', NOW.stage], ['Next', NOW.next], ['Expected cost', `${money(T[0] + C[0], T[1] + C[1])} over all stages, on the land the family already owns, with 10–15% kept aside for surprises`], ['Paid so far', paid ? money(paid) : 'No payments recorded yet']]);
+$('today').innerHTML = rows(TODAY);
+
+let n = 0;
+$('stages').innerHTML = STAGES.map(g => `<section class="stage"><header><h3>${g.name}</h3><span class="mut">${g.when}</span></header>
+  <table class="steps"><thead><tr><th></th><th>Step</th><th>Status</th><th class="n">Expected</th><th class="n">Paid</th></tr></thead><tbody>${g.steps.map(s => `<tr><td>${++n}</td><th scope="row">${s.name}${s.note ? `<small>${s.note}</small>` : ''}</th><td><span class="s ${s.status}">${STATUS[s.status]}</span></td>${s.cost ? `<td class="n" data-l="Expected">${money(...s.cost)}</td><td class="n${s.paid?.length ? '' : ' none'}" data-l="Paid">${s.paid?.length ? money(paidOf(s)) + s.paid.map(p => `<small>${p.date}: ${p.for}</small>`).join('') : '–'}</td>` : '<td class="n"></td><td class="n"></td>'}</tr>`).join('')}</tbody></table>
+  ${g.go ? `<p class="go"><b>Move on when:</b> ${g.go}</p>` : ''}</section>`).join('');
+
+const cell = p => p ? money(p) : '–';
+$('sum').innerHTML = STAGES.filter(g => sum(g.steps)[1]).map(g => `<tr><th scope="row">${g.name}</th><td class="n">${money(...sum(g.steps))}</td><td class="n">${cell(g.steps.reduce((t, s) => t + paidOf(s), 0))}</td></tr>`).join('') + `<tr><th scope="row">Kept aside for surprises<small>10% of the low figure, 15% of the high one</small></th><td class="n">${money(...C)}</td><td class="n">–</td></tr>`;
+$('total').innerHTML = `<tr><th scope="row">Total</th><td class="n">${money(T[0] + C[0], T[1] + C[1])}</td><td class="n">${cell(paid)}</td></tr>`;
+$('paidnote').textContent = paid ? '' : 'No payments have been recorded yet, including what has already been spent on the saila plant.';
+$('lands').innerHTML = LANDS.map(l => `<tr><th scope="row">${l.name}</th><td data-l="To buy">${l.buy}</td><td class="n" data-l="Land">${l.land ? money(...l.land) : '–'}</td><td class="n" data-l="Building">${l.build}</td></tr>`).join('');
+$('dec').innerHTML = DECISIONS.map(([d, w]) => `<tr><th scope="row">${d}</th><td>${w}</td></tr>`).join('');
+$('chk').innerHTML = CHECKS.map(c => `<li>${c}</li>`).join('');
+
+const pics = PLANS.flatMap(g => g.items); let at = 0;
+$('gallery').innerHTML = PLANS.map(g => `<h3>${g.name}</h3>${g.note ? `<p class="mut" style="margin:2px 0 0">${g.note}</p>` : ''}<div class="plans">${g.items.map(i => `<button data-i="${pics.indexOf(i)}"><img src="plans/${i[0]}-s.webp" alt="" loading="lazy" width="480" height="480"><b>${i[1]}</b><small>${i[2]}</small></button>`).join('')}</div>`).join('');
+const big = $('big'), pic = big.querySelector('.pic'), img = pic.querySelector('img');
+const open = i => { at = (i + pics.length) % pics.length; const [f, a, b] = pics[at]; pic.classList.remove('big'); img.src = `plans/${f}.webp`; img.alt = `${a}. ${b}`; $('cap').innerHTML = `<b>${a}</b><br><small class="mut">${b}</small>`; if (!big.open) big.showModal(); };
+$('gallery').addEventListener('click', e => { const b = e.target.closest('button'); if (b) open(+b.dataset.i); });
+$('prev').onclick = () => open(at - 1); $('next').onclick = () => open(at + 1); $('close').onclick = () => big.close(); img.onclick = () => pic.classList.toggle('big');
+big.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') open(at - 1); if (e.key === 'ArrowRight') open(at + 1); });
+</script>
+</body>
+</html>
