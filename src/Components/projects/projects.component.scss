@@ -1,6 +1,6 @@
 .projects-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
 
@@ -30,8 +30,4 @@
 .project-card.placeholder p {
   margin: 0;
   font-size: var(--text-sm);
-}
-
-@media (max-width: 768px) {
-  .projects-grid { grid-template-columns: 1fr; }
 }
